@@ -1,9 +1,7 @@
 services:
   web:
-    # Default tags (latest / <version> / dev) are the root image (uid 0). This
-    # hardened runtime pins the non-root variant (uid 65532) via the "-nonroot"
-    # suffix; switch to :latest for the root build if you need uid 0.
-    image: ghcr.io/sneaks-community/sneaks-community-website:latest-nonroot
+    # Runs as uid 65532, which must be able to read ./config and ./user-assets.
+    image: ghcr.io/sneaks-community/sneaks-community-website:latest
     container_name: sneaks_community_web
     ports:
       # Bind to loopback only; terminate HTTPS with a reverse proxy in front (set CLIENT_IP_HEADER).

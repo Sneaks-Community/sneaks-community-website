@@ -138,26 +138,17 @@ Update `config/config.json` directly (not the `.example` file) and restart the c
 docker compose restart web
 ```
 
-#### Image Variants (root / non-root)
+#### Container Image
 
-The [`Dockerfile`](Dockerfile) is a distroless (`gcr.io/distroless/nodejs`) multi-stage build with two production targets:
+The [`Dockerfile`](Dockerfile) is a distroless (`gcr.io/distroless/nodejs`) multi-stage build. The image runs as the built-in non-root user (uid 65532) and is published as `latest`, `<version>` and `dev`. The `-nonroot` tags (`latest-nonroot`, `<version>-nonroot`, `dev-nonroot`) point at the same image and are kept for existing deployments.
 
-| Target | User | Published tags |
-| --- | --- | --- |
-| `production-root` | root (uid 0) | `latest`, `<version>`, `dev` |
-| `production` | non-root (uid 65532) | `latest-nonroot`, `<version>-nonroot`, `dev-nonroot` |
-
-Build either locally with `--target`:
+Build it locally with:
 
 ```bash
-# Root image
-docker build --target production-root -t sneaks-community-website:root .
-
-# Non-root image (recommended; used by docker-compose.yml)
-docker build --target production -t sneaks-community-website:nonroot .
+docker build -t sneaks-community-website .
 ```
 
-The non-root variant is the default in [`docker-compose.yml`](docker-compose.yml) and suits its hardened runtime (`read_only`, `cap_drop: ALL`, `no-new-privileges`).
+The mounted `config/` and `user-assets/` must be readable by uid 65532. If you need the container to run as root, set `user: "0"` in [`docker-compose.yml`](docker-compose.yml) or pass `--user 0` to `docker run`.
 
 #### Hot-Loading Custom Assets
 

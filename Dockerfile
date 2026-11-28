@@ -28,8 +28,8 @@ COPY package.json package-lock.json* ./
 
 RUN npm ci --omit=dev --ignore-scripts
 
-# Stage 3: Root production image (distroless)
-FROM gcr.io/distroless/nodejs26-debian13:latest AS production-root
+# Stage 3: Production image (distroless)
+FROM gcr.io/distroless/nodejs26-debian13:latest AS production
 
 WORKDIR /usr/src/app
 
@@ -59,12 +59,8 @@ LABEL org.opencontainers.image.source="https://github.com/Sneaks-Community/sneak
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
   CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
+# Distroless's built-in non-root user (uid 65532)
+USER nonroot
+
 # node is the ENTRYPOINT in the distroless image; pass the bundle as its argument
 CMD ["dist/index.js"]
-
-# Stage 4: Non-root production image (default)
-# Identical to the root image but runs as the built-in "nonroot" user
-# (uid 65532). This is the recommended default; see docker-compose.yml.
-FROM production-root AS production
-
-USER nonroot

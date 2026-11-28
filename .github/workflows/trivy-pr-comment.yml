@@ -28,7 +28,7 @@ jobs:
         uses: actions/download-artifact@v8
         continue-on-error: true   # CI may not have produced any (e.g. build failed early)
         with:
-          pattern: trivy-pr-report-*   # one artifact per image variant (nonroot, root)
+          pattern: trivy-pr-report-*
           path: trivy-artifact
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
