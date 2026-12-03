@@ -41,16 +41,16 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `META_TITLE` | Page title, also used as the OpenGraph/Twitter title | `COMMUNITY_NAME` |
 | `SITE_URL` | Canonical site origin (no trailing slash); fills canonical/OpenGraph/Twitter URLs, the absolute `og:image`, and `robots.txt` / `sitemap.xml` | *required* (the app won't start without it) |
 | `META_DESCRIPTION` | SEO meta description (also OpenGraph/Twitter description and the structured data `description`) | *unset* (tags omitted) |
-| `HERO_TAGLINE` | Hero subtitle line | *unset* (omitted) |
+| `HERO_TAGLINE` | The line under the community name at the top of the page | *unset* (omitted) |
 | `ABOUT_PARAGRAPH_1` / `ABOUT_PARAGRAPH_2` | The first two paragraphs of the About section | *unset* (omitted; the whole section too if `globalReach` is also unset) |
 | `STEAM_LINK` | Steam group/community link | *unset* (hidden) |
 | `TWITCH_LINK` | Twitch channel link | *unset* (hidden) |
 | `GITHUB_LINK` | GitHub organization/repo link | *unset* (hidden) |
-| `DISCORD_LINK` | Discord invite used by the "JOIN DISCORD" CTAs. An invite link (`discord.gg/<code>`) also enables [live member counts](#live-discord-member-counts) | *unset* (Discord buttons and card hidden) |
+| `DISCORD_LINK` | Discord invite used by the Join Discord buttons and the Discord band. An invite link (`discord.gg/<code>`) also enables [live member counts](#live-discord-member-counts) | *unset* (Discord buttons and band hidden) |
 | `DISCORD_API_URL` | Base URL the member counts are fetched from; only the tests change it | `https://discord.com/api/v10` |
-| `STATS_LINK` | "Player Statistics" resource card destination | *unset* (card hidden; the Resources section too if `BANS_LINK` is also unset) |
-| `BANS_LINK` | "Ban List" resource card destination | *unset* (card hidden) |
-| `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player Statistics" / "Ban List" card title | *unset* (title only) |
+| `STATS_LINK` | "Player statistics" resource link | *unset* (link hidden; the Resources section too if `BANS_LINK` is also unset) |
+| `BANS_LINK` | "Ban list" resource link | *unset* (link hidden) |
+| `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player statistics" / "Ban list" link title | *unset* (title only) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list | `http://localhost:3000` |
 | `CLIENT_IP_HEADER` | Name of the header your proxy puts the real client IP in; see [Client IP resolution](#client-ip-resolution) | *unset* (TCP peer address) |
 
@@ -74,9 +74,11 @@ address from:
 ### Live Discord member counts
 
 When `DISCORD_LINK` is an invite link (`discord.gg/<code>` or `discord.com/invite/<code>`), two
-live numbers appear. The Discord card shows how many members are online ("312 members online now")
-in place of its static copy, and the navbar's "JOIN DISCORD" button carries the total member count
-in a small chip. Use an invite that never expires.
+live numbers appear. The Discord band's heading says how many people are online ("312 people are in
+Discord right now."), the line under it gives the member total, and the Join Discord buttons carry the
+total as a small chip. The numbers are part of the page when it is served, so they show without
+waiting for any script. Without them the band reads "Join us on Discord." and the chips are left out.
+Use an invite that never expires.
 
 The server asks Discord's public invite endpoint every 10 minutes, on its own timer; no token is
 needed. Visitors' browsers never contact Discord, and no request to this app can trigger or alter
@@ -133,7 +135,7 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 
 | Key | Fills | When absent |
 | --- | --- | --- |
-| `serversHeading` | The heading above the server cards | `SERVERS` |
+| `serversHeading` | The heading above the server list | `SERVERS` |
 | `joinHelp` | A line under the servers heading on how to join: `text`, plus an optional `link` with a `label` and `url` shown after it | Omitted |
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
