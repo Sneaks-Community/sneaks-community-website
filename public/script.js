@@ -115,14 +115,16 @@ function serverCard(server, background) {
     const serverMap = escapeHTML(`${server.map ?? 'N/A'}`);
 
     const state = CARD_STATES[server.status] ?? CARD_STATES.offline;
-    card.className = `group relative surface-card card-hover p-4 rounded-2xl server-card ${state.card}${background ? '' : ' opacity-0 translate-y-2'}`;
+    // A down server would only launch the game into a failed connect.
+    const connectable = state !== CARD_STATES.offline;
+    card.className = `group relative surface-card${connectable ? ' card-hover' : ''} p-4 rounded-2xl server-card ${state.card}${background ? '' : ' opacity-0 translate-y-2'}`;
 
     const onlineCount = server.status === 'online'
         ? `<span class="player-count" data-target="${currentPlayers}">0</span>/${escapeHTML(server.maxplayers || '?')}`
         : state.label;
 
     card.innerHTML = `
-        <a class="connect-link absolute inset-0 z-0 rounded-2xl cursor-pointer"></a>
+        ${connectable ? '<a class="connect-link absolute inset-0 z-0 rounded-2xl cursor-pointer"></a>' : ''}
         <div class="flex justify-between items-start gap-2 mb-2">
             <div class="min-w-0 break-words">
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${serverName}</h3>
@@ -150,8 +152,10 @@ function serverCard(server, background) {
     // Set from the raw values so a quote in a host or name can't break out of the
     // attribute (escapeHTML leaves quotes alone).
     const link = card.querySelector('.connect-link');
-    link.href = `steam://connect/${server.host}:${server.port}`;
-    link.setAttribute('aria-label', `Connect to ${server.name}`);
+    if (link) {
+        link.href = `steam://connect/${server.host}:${server.port}`;
+        link.setAttribute('aria-label', `Connect to ${server.name}`);
+    }
     card.querySelector('.copy-ip').dataset.ip = `${server.host}:${server.port}`;
 
     return card;
