@@ -308,7 +308,7 @@ test('server names and addresses are in the HTML before any script runs', async 
     assert.ok(grid.includes('smoke_unnamed'), 'a server without a name should show its id');
     assert.ok(grid.includes('>2024</p>'), 'a numeric name should show as text');
     assert.ok(grid.includes('data-name="Smoke &amp; Test &lt;Server&gt;" data-host="127.0.0.1" data-port="1"'), 'placeholders must carry what the status-failure fallback renders from');
-    assert.equal([...grid.matchAll(/h-\[88px\]/g)].length, TEST_CONFIG.servers.length, 'placeholders must keep their fixed height');
+    assert.equal([...grid.matchAll(/motion-safe:animate-pulse/g)].length, TEST_CONFIG.servers.length, 'placeholders must pulse only when motion is allowed');
 });
 
 test('structured data carries the logo, founding year and alias', async () => {

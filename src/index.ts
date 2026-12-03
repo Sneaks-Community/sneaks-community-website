@@ -178,7 +178,8 @@ const serverPlaceholder = (server: ServerConfig): string => {
     const name = escapeHtml(String(server.name ?? server.id));
     const host = escapeHtml(server.host);
     const port = escapeHtml(String(server.port));
-    return `<div class="surface-card rounded-2xl p-4 animate-pulse w-full h-[88px]" data-name="${name}" data-host="${host}" data-port="${port}"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div>`;
+    // Same rows as the rendered card (name, address, bar), so the grid barely moves when data lands.
+    return `<div class="surface-card rounded-2xl p-4 motion-safe:animate-pulse w-full" data-name="${name}" data-host="${host}" data-port="${port}"><div class="mb-2"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div><div class="mt-4 h-4 flex items-center"><div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full"></div></div></div>`;
 };
 
 const modeCard = (mode: ModeConfig): string =>

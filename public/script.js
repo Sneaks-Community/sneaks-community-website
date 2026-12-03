@@ -93,7 +93,7 @@ function updateDiscordCounts(counts) {
 const CARD_STATES = {
     online: { card: 'server-card--online', text: 'text-brand-600 dark:text-brand-400', bar: 'bg-gradient-to-r from-live-500 to-live-300', label: '' },
     offline: { card: 'server-card--offline', text: 'text-red-500 dark:text-red-400', bar: 'bg-red-500/50', label: 'OFFLINE' },
-    pending: { card: 'animate-pulse', text: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-400/30', label: 'CHECKING' },
+    pending: { card: 'motion-safe:animate-pulse', text: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-400/30', label: 'CHECKING' },
     // The status API itself is unreachable, so this server could be up or down.
     unknown: { card: '', text: 'text-slate-500 dark:text-slate-400', bar: 'bg-slate-400/30', label: 'UNKNOWN' },
 };
