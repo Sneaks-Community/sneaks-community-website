@@ -241,7 +241,10 @@ test('unknown paths 404 as HTML for browsers and JSON for the API', async () => 
     const html = await fetch(`${base}/nope`, { headers: { Accept: 'text/html' } });
     assert.equal(html.status, 404);
     assert.match(html.headers.get('content-type'), /text\/html/);
-    assert.ok((await html.text()).includes(COMMUNITY_NAME), '404 page is not the branded one');
+    const notFound = await html.text();
+    assert.ok(notFound.includes(COMMUNITY_NAME), '404 page is not the branded one');
+    assert.ok(notFound.includes('href="/#servers"'), '404 page lost its way back to the servers');
+    assert.ok(notFound.includes('data-theme-toggle'), '404 page has no theme toggle');
 
     const json = await fetch(`${base}/api/nope`);
     assert.equal(json.status, 404);
@@ -262,6 +265,14 @@ test('Discord counts reach clients as two numbers, fetched on the server\'s own 
     assert.deepEqual(body.discord, { online: 312, members: 4120 });
     // Every test above hit the API, yet Discord was asked once: requests cannot trigger a fetch.
     assert.deepEqual(discordRequests, ['/invites/smoketest?with_counts=true']);
+});
+
+test('the nav links only to sections that render', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    assert.equal(body.includes('href="#community"'), false, 'the nav still links to the community section');
+    // Servers and Rules: the test config has rules but no About copy or resource links.
+    assert.equal([...body.matchAll(/class="nav-link/g)].length, 2, 'nav links do not match the rendered sections');
+    assert.equal([...body.matchAll(/data-theme-toggle/g)].length, 2, 'expected a desktop and a menu theme toggle');
 });
 
 test('GET /health answers on loopback', async () => {

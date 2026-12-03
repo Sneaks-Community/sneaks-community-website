@@ -317,6 +317,8 @@ const brandingTokens = new Map<string, string>([
     // Icon names are pattern-checked at startup, so they need no escaping.
     ['modeCards', modes.map(modeCard).join('')],
     ['ruleGroups', ruleGroups.map(ruleGroup).join('')],
+    // Mode titles under Servers in the phone menu.
+    ['menuModes', modes.map((mode) => escapeHtml(mode.title.trim())).join(' · ')],
     ['joinHelp', joinHelp ? joinHelpMarkup(joinHelp) : ''],
     ['structuredData', structuredData],
     // Hashes are base64url over fixed filenames, so there is nothing to escape.
@@ -329,10 +331,10 @@ const brandingTokens = new Map<string, string>([
     ['serverSkeletons', config.servers.map(serverPlaceholder).join('')],
     // Logo tokens are trusted HTML markup (not user text), so they are injected raw. logoPath is
     // one of three fixed internal filenames, so there is nothing to escape.
-    ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500 font-black'],
+    ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500'],
     ['logoContainerInner', logoPath
         ? `<img src="${logoPath}" alt="">`
-        : '<svg id="crosshairIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-crosshair"/></svg>'],
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-crosshair"/></svg>'],
 ]);
 
 // {{#token}}...{{/token}} keeps its contents only when the token is non-empty. Sections are

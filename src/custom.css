@@ -19,16 +19,11 @@
     src: url("/fonts/space-grotesk.woff2") format("woff2");
 }
 
-/* Brand-derived accents, so recolouring --color-brand-500 recolours the site. */
-:root {
-    --brand-border: color-mix(in oklab, var(--color-brand-500) 50%, transparent);
-    --brand-border-dark: color-mix(in oklab, var(--color-brand-400) 45%, transparent);
-    --brand-shadow: color-mix(in oklab, var(--color-brand-500) 40%, transparent);
-    --brand-shadow-strong: color-mix(in oklab, var(--color-brand-500) 55%, transparent);
-}
-
 html {
     scroll-behavior: smooth;
+    /* Anchored sections land below the sticky nav. */
+    scroll-padding-top: 64px;
+    scrollbar-color: var(--accent) transparent;
 }
 
 body {
@@ -44,42 +39,9 @@ p {
     text-wrap: pretty;
 }
 
-a:focus-visible,
-button:focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 3px;
-}
-
-.dark a:focus-visible,
-.dark button:focus-visible {
-    outline-color: var(--color-brand-400);
-}
-
 /* Stops card widths jittering while the player count animates upward. */
 .player-count {
     font-variant-numeric: tabular-nums;
-}
-
-/* Logo container default size (CSP-compliant alternative to inline styles) */
-.logo-container-default {
-    height: 40px;
-    width: 40px;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-}
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-::-webkit-scrollbar-thumb {
-    background: var(--color-brand-600);
-    border-radius: 4px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-    background: var(--color-brand-700);
 }
 
 .status-dot {
@@ -99,65 +61,285 @@ button:focus-visible {
     background-color: currentColor;
 }
 
-/* Footer icon container background */
-.footer-icons-container {
-    background-color: color-mix(in oklab, var(--color-brand-700) 7%, transparent);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    border-radius: 9999px;
-    padding: 0.25rem 0.75rem;
+[hidden] {
+    display: none !important;
 }
 
-.dark .footer-icons-container {
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+/* Theme colours. Text blues step down two shades in light mode to keep 4.5:1. */
+:root {
+    --page: #f2f6fa;
+    --panel: #ffffff;
+    --well: #e6edf5;
+    --line: rgb(42 93 121 / 0.16);
+    --text: #0f172a;
+    --soft: #334155;
+    --muted: #475569;
+    --link: #2a5d79;
+    --accent: #357192;
+    --page-rgb: 242 246 250;
+    color-scheme: light;
 }
 
-/* Footer icon hover effects with colored background */
-.footer-icon {
-    transition: background-color 0.3s ease;
-    --bg-color: transparent;
+.dark {
+    --page: #08090b;
+    --panel: #0e1117;
+    --well: #131821;
+    --line: rgb(143 189 214 / 0.16);
+    --text: #eef3f7;
+    --soft: #c3ced9;
+    --muted: #94a3b8;
+    --link: #8fbdd6;
+    --accent: #63a2c4;
+    --page-rgb: 8 9 11;
+    color-scheme: dark;
 }
 
-.footer-icon:hover {
-    background-color: var(--bg-color);
+::selection {
+    background: var(--color-brand-500);
+    color: #fff;
 }
 
-/* Light mode: subtle dark backgrounds */
-.footer-icon[data-brand="steam"] {
-    --bg-color: rgba(23, 25, 42, 0.1);
-}
-.footer-icon[data-brand="twitch"] {
-    --bg-color: rgba(145, 70, 255, 0.1);
-}
-.footer-icon[data-brand="github"] {
-    --bg-color: rgba(36, 41, 46, 0.1);
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
 }
 
-/* Dark mode: brighter backgrounds for visibility */
-.dark .footer-icon[data-brand="steam"] {
-    --bg-color: rgba(138, 170, 221, 0.2);
-}
-.dark .footer-icon[data-brand="twitch"] {
-    --bg-color: rgba(145, 70, 255, 0.2);
-}
-.dark .footer-icon[data-brand="github"] {
-    --bg-color: rgba(241, 245, 249, 0.15);
+.wrap {
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: clamp(20px, 4.5vw, 64px);
 }
 
-/* Invert Steam and GitHub icons for dark mode (like their websites) */
-.dark .footer-icon[data-brand="steam"] svg {
-    filter: invert(1) brightness(0.6);
-}
-.dark .footer-icon[data-brand="github"] svg {
-    filter: invert(1) brightness(0.8);
+.display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
 }
 
-/* Invert Steam and GitHub community icons for dark mode */
-.dark #link-steam-community svg {
-    filter: invert(1) brightness(0.6);
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 58px;
+    padding: 0 28px;
+    font-weight: 700;
+    font-size: 17px;
+    border-radius: 8px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.dark #link-github-community svg {
-    filter: invert(1) brightness(0.8);
+
+.btn svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+.btn-primary { background: var(--color-brand-600); color: #fff; }
+.btn-primary:hover { background: var(--color-brand-700); }
+.btn-secondary { border: 1.5px solid var(--accent); color: var(--text); background: rgb(var(--page-rgb) / 0.4); }
+.btn-secondary:hover { background: var(--well); }
+.btn-light { background: #fff; color: var(--color-brand-700); }
+.btn-light:hover { background: var(--color-brand-50); }
+
+@media (max-width: 900px) {
+    .btn { width: 100%; }
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgb(0 0 0 / 0.25);
+}
+
+.chip svg { width: 14px; height: 14px; }
+.btn .chip { font-size: 13px; }
+
+.icon-btn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.icon-btn:hover { background: var(--well); }
+.icon-btn svg { width: 20px; height: 20px; }
+
+/* Nav */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--page);
+    border-bottom: 1px solid var(--line);
+}
+
+.topnav {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+}
+
+.desk-links {
+    display: flex;
+    gap: 32px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.nav-link:hover,
+.nav-link[aria-current] { color: var(--text); }
+
+.nav-link[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 8px;
+}
+
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    background: var(--color-brand-600);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.nav-cta:hover { background: var(--color-brand-700); }
+.nav-cta > svg { width: 20px; height: 20px; flex: none; }
+
+@media (min-width: 901px) {
+    #mobileMenuBtn { display: none; }
+}
+
+@media (max-width: 900px) {
+    .theme-desk,
+    .desk-links,
+    .nav-cta .chip,
+    .nav-cta-text { display: none; }
+
+    .nav-cta {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+}
+
+/* Phone menu: a solid panel under the nav. */
+#mobileMenu {
+    position: fixed;
+    inset: 64px 0 0;
+    z-index: 40;
+    overflow-y: auto;
+    background: var(--page);
+    padding: 8px clamp(20px, 4.5vw, 64px) 32px;
+    display: flex;
+    flex-direction: column;
+}
+
+#mobileMenu:not(.is-open) { display: none; }
+
+.menu-links a {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 34px;
+    line-height: 1.1;
+}
+
+.menu-links small {
+    display: block;
+    margin-top: 4px;
+    font: 600 14px/1.4 var(--font-sans);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--link);
+}
+
+.menu-theme {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--soft);
+    cursor: pointer;
+    text-align: left;
+}
+
+/* Footer */
+.site-footer {
+    margin-top: clamp(72px, 11vh, 128px);
+    border-top: 1px solid var(--line);
+}
+
+.footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 32px;
+}
+
+.foot-links { display: flex; gap: 10px; }
+.foot-links a { color: var(--soft); }
+.copyright { font-size: 14px; color: var(--muted); }
+
+.totop {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--soft);
+}
+
+.totop:hover { color: var(--text); }
+.totop svg { width: 16px; height: 16px; }
+
+@media (max-width: 900px) {
+    .footer-inner { flex-direction: column; align-items: flex-start; }
 }
 
 /* Brand icon colors (CSP-compliant alternative to inline styles) */
@@ -193,39 +375,6 @@ a.bg-brand-600 .icon-discord {
 /* Mobile menu overflow lock */
 .overflow-hidden {
     overflow: hidden;
-}
-
-/* Mobile menu links rise in when the menu opens. Scoped to no-preference so
-   reduced-motion users get them plainly visible rather than at opacity 0. */
-@media (prefers-reduced-motion: no-preference) {
-    #mobileMenu .mobile-link {
-        opacity: 0;
-        transform: translateY(20px);
-        transition: opacity 0.4s ease, transform 0.4s ease;
-    }
-
-    #mobileMenu.is-open .mobile-link {
-        opacity: 1;
-        transform: none;
-    }
-
-    #mobileMenu.is-open .mobile-link:nth-child(2) { transition-delay: 0.1s; }
-    #mobileMenu.is-open .mobile-link:nth-child(3) { transition-delay: 0.2s; }
-    #mobileMenu.is-open .mobile-link:nth-child(4) { transition-delay: 0.3s; }
-    #mobileMenu.is-open .mobile-link:nth-child(5) { transition-delay: 0.4s; }
-    #mobileMenu.is-open .mobile-link:nth-child(6) { transition-delay: 0.5s; }
-    #mobileMenu.is-open .mobile-link:nth-child(7) { transition-delay: 0.6s; }
-
-    #themeToggle.is-spinning {
-        animation: toggle-spin 0.3s ease;
-    }
-}
-
-/* Animate (spin) theme toggle  */
-
-@keyframes toggle-spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -295,30 +444,6 @@ a.bg-brand-600 .icon-discord {
     margin-bottom: 0.5rem;
 }
 
-/* Underline wipes out from the left on hover and focus. */
-.nav-link {
-    position: relative;
-}
-
-.nav-link::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 -6px 0;
-    height: 1.5px;
-    border-radius: 2px;
-    pointer-events: none;
-    transform-origin: 0 50%;
-    scale: 0 1;
-    background: var(--color-brand-500);
-    transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nav-link:hover::after,
-.nav-link:focus-visible::after,
-.nav-link[aria-current]::after {
-    scale: 1 1;
-}
-
 /* Member total inside the nav CTA. A dark inset chip, so it reads as a figure
    attached to the button and not as more of its label. */
 .discord-members {
@@ -334,22 +459,17 @@ a.bg-brand-600 .icon-discord {
     font-variant-numeric: tabular-nums;
 }
 
-/* Custom logo styling */
-#logoContainer.has-logo {
-    background-color: var(--color-surface-950);
+/* Logo: the white half needs a dark tile on a light page. */
+.brand-mark {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    color: #fff;
 }
 
-.dark #logoContainer.has-logo {
-    background-color: transparent;
-}
-
-#logoContainer.has-logo img {
-    height: 36px !important;
-    width: auto !important;
-    object-fit: contain;
-    filter: none;
-}
-
-.dark #logoContainer.has-logo img {
-    filter: brightness(0.95);
-}
+.brand-mark.has-logo { background: #08090b; padding: 4px 7px; }
+.dark .brand-mark.has-logo { background: transparent; padding: 3px 7px; }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }

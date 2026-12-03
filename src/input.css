@@ -6,6 +6,24 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Semantic colours, switched between light and dark in src/custom.css. */
+@theme inline {
+    --color-page: var(--page);
+    --color-panel: var(--panel);
+    --color-well: var(--well);
+    --color-line: var(--line);
+    --color-text: var(--text);
+    --color-soft: var(--soft);
+    --color-muted: var(--muted);
+    --color-link: var(--link);
+    --color-accent: var(--accent);
+}
+
+/* The phone layout ends at 900px. */
+@theme {
+    --breakpoint-desk: 56.3125rem;
+}
+
 /* ------------------------------------------------------------------ */
 /* Design tokens                                                       */
 /* Defined once here; consumed as utilities (bg-brand-500,             */
