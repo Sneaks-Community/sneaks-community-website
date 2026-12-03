@@ -21,7 +21,7 @@ const TEST_CONFIG = {
     ],
     ruleGroups: [
         { icon: 'shield', title: 'Be <i>nice</i>', rules: [{ title: 'One', description: 'First & foremost' }, { title: 'Two', description: 'Second' }] },
-        { title: 'No icon', rules: [{ title: 'Only', description: 'Alone' }] },
+        { icon: 'no-such-icon', title: 'Ignored icon', rules: [{ title: 'Only', description: 'Alone' }] },
     ],
     servers: [
         { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>', mode: 'smoke-featured' },
@@ -539,10 +539,20 @@ test('rule groups come from config.json, numbered and escaped', async () => {
     assert.ok(rules, 'the Rules section is missing');
     assert.ok(rules.includes('Be &lt;i&gt;nice&lt;/i&gt;') && rules.includes('First &amp; foremost'), 'rule text missing or unescaped');
     assert.equal(rules.includes('<i>nice</i>'), false, 'rule text was injected as raw HTML');
-    assert.deepEqual([...rules.matchAll(/>(\d+)<\/div>/g)].map((m) => m[1]), ['1', '2', '1'], 'each group numbers its own rules from 1');
-    assert.equal([...rules.matchAll(/icons\.svg#icon-/g)].length, 2, 'only the group with an icon (plus the report link) shows one');
+    const lists = [...rules.matchAll(/<ol class="rules-list">([\s\S]*?)<\/ol>/g)].map((m) => m[1]);
+    assert.equal(lists.length, 2, 'each group is one numbered list');
+    assert.deepEqual(lists.map((list) => [...list.matchAll(/<li>/g)].length), [2, 1], 'each list holds its own rules');
+    const groups = [...rules.matchAll(/<div class="rule-group">[\s\S]*?<\/ol><\/div>/g)].map((m) => m[0]).join('');
+    assert.equal(groups.includes('icons.svg#icon-'), false, 'rule groups show no icons');
     assert.equal(body.includes('Account Sharing'), false, 'a built-in rule is still in the page');
     assert.ok(body.includes('href="#rules"'), 'the nav lost its Rules link');
+});
+
+test('sections follow the approved order', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    const positions = ['home', 'discord', 'servers', 'rules'].map((id) => body.indexOf(`id="${id}"`));
+    assert.ok(positions.every((position) => position >= 0), `a section is missing: ${String(positions)}`);
+    assert.deepEqual(positions, positions.toSorted((a, b) => a - b), 'sections are out of order');
 });
 
 test('the server refuses to start on a rule with no description', async () => {

@@ -96,3 +96,12 @@ export const discordLine = (counts: DiscordCounts | null): string => {
 
 const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 export const compactCount = (n: number): string => compactFormat.format(n);
+
+// `icon` from older configs is accepted and ignored.
+export interface RuleGroupConfig { title: string; rules: { title: string; description: string }[] }
+
+// Numbered by a CSS counter, so the list stays a plain <ol>.
+export const ruleGroup = (group: RuleGroupConfig): string =>
+    `<div class="rule-group"><h3>${escapeHtml(group.title.trim())}</h3><ol class="rules-list">${
+        group.rules.map((rule) => `<li><h4>${escapeHtml(rule.title.trim())}</h4><p>${escapeHtml(rule.description.trim())}</p></li>`).join('')
+    }</ol></div>`;

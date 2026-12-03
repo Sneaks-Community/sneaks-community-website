@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
 import { logger } from './logger.js';
-import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
+import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, ruleGroup, type RuleGroupConfig, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -46,16 +46,6 @@ interface ModeConfig {
     description: string;
 }
 
-interface RuleConfig {
-    title: string;
-    description: string;
-}
-
-interface RuleGroupConfig {
-    icon?: string;
-    title: string;
-    rules: RuleConfig[];
-}
 
 interface JoinHelpConfig {
     text: string;
@@ -171,9 +161,6 @@ const failConfig = (reason: string): never => {
     process.exit(1);
 };
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
-const isIcon = (name: unknown): boolean =>
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- pattern-checked first, so the path stays in public/icons/
-    isText(name) && /^[a-z0-9-]+$/.test(name) && fs.existsSync(path.join(__dirname, '..', 'public', 'icons', `${name}.svg`));
 if (config.serversHeading !== undefined && !isText(config.serversHeading)) failConfig('"serversHeading" must be a non-empty string');
 if (config.aboutHeading !== undefined && !isText(config.aboutHeading)) failConfig('"aboutHeading" must be a non-empty string');
 if (config.globalReach !== undefined && !isText(config.globalReach)) failConfig('"globalReach" must be a non-empty string');
@@ -203,21 +190,12 @@ if (!Array.isArray(ruleGroups)) failConfig('"ruleGroups" must be an array');
 for (const [index, group] of ruleGroups.entries()) {
     const at = `ruleGroups[${String(index)}]`;
     if (!isText(group.title)) failConfig(`${at}.title must be a non-empty string`);
-    if (group.icon !== undefined && !isIcon(group.icon)) failConfig(`${at}.icon must name an icon in public/icons/ (without .svg)`);
     if (!Array.isArray(group.rules) || group.rules.length === 0) failConfig(`${at}.rules must be a non-empty array`);
     for (const [ruleIndex, rule] of group.rules.entries()) {
         if (!isText(rule.title)) failConfig(`${at}.rules[${String(ruleIndex)}].title must be a non-empty string`);
         if (!isText(rule.description)) failConfig(`${at}.rules[${String(ruleIndex)}].description must be a non-empty string`);
     }
 }
-
-const ruleCard = (rule: RuleConfig, index: number): string =>
-    `<div class="surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
-
-const ruleGroup = (group: RuleGroupConfig): string => {
-    const icon = group.icon ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${group.icon}"/></svg>` : '';
-    return `<div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">${icon}${escapeHtml(group.title.trim())}</h3><div class="rules-columns">${group.rules.map(ruleCard).join('')}</div></div>`;
-};
 
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
     const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="inline-link">${escapeHtml(help.link.label.trim())}</a>` : '';

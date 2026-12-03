@@ -84,7 +84,6 @@
     </div>
 
     <main>
-    <!-- Hero Section -->
     <header id="home" class="hero-shell">
         {{heroArt}}
         <div class="wrap hero">
@@ -122,27 +121,6 @@
         </div>
     </section>{{/discordLink}}
 
-    {{#about}}<!-- About Section -->
-    <section id="about" class="py-24 bg-surface-200 dark:bg-surface-900 transition-colors duration-300">
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div id="about-text" class="grid md:grid-cols-2 gap-6 md:gap-16">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">{{aboutHeading}}</h2>
-                <div class="space-y-4">
-                    {{#aboutParagraph1}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{aboutParagraph1}}
-                    </p>{{/aboutParagraph1}}
-                    {{#aboutParagraph2}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{aboutParagraph2}}
-                    </p>{{/aboutParagraph2}}
-                    {{#globalReach}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{globalReach}}
-                    </p>{{/globalReach}}
-                </div>
-            </div>
-        </div>
-    </section>{{/about}}
-
     <section id="servers" class="wrap section">
         <div class="head">
             <h2 class="display">{{serversHeading}}</h2>
@@ -153,66 +131,30 @@
         <p id="copy-status" role="status" class="sr-only"></p>
     </section>
 
-    {{#resources}}<!-- Resources Section -->
-    <section id="resources" class="py-24 bg-surface-200 dark:bg-surface-950 transition-colors duration-300">
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="text-center mb-16" id="resources-header">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">RESOURCES</h2>
+    {{#about}}<section id="about" class="wrap section">
+        <div class="about">
+            <h2 class="display">{{aboutHeading}}</h2>
+            <div>
+                {{#aboutParagraph1}}<p>{{aboutParagraph1}}</p>{{/aboutParagraph1}}
+                {{#aboutParagraph2}}<p>{{aboutParagraph2}}</p>{{/aboutParagraph2}}
+                {{#globalReach}}<p>{{globalReach}}</p>{{/globalReach}}
             </div>
+        </div>
+    </section>{{/about}}
 
-            <div class="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto" id="resources-grid">
-                <!-- Stats Card -->
-                {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" class="group surface-card p-8 rounded-2xl" id="resource-stats-card">
-                    <div class="icon-chip w-14 h-14 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-6 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-600 dark:text-brand-400 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-bar-chart-2"/></svg>
-                    </div>
-                    <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Player Statistics</h3>
-                    {{#statsDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{statsDescription}}</p>{{/statsDescription}}
-                    <div class="mt-6 flex items-center gap-2 text-brand-600 dark:text-brand-400 font-bold text-sm group-hover:gap-3 transition-all">
-                        View Stats
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
-                    </div>
-                </a>{{/statsLink}}
-
-                <!-- Bans Card -->
-                {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" class="group surface-card p-8 rounded-2xl" id="resource-bans-card">
-                    <div class="icon-chip w-14 h-14 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-6 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-700 dark:text-brand-300 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-shield-alert"/></svg>
-                    </div>
-                    <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Ban List</h3>
-                    {{#bansDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{bansDescription}}</p>{{/bansDescription}}
-                    <div class="mt-6 flex items-center gap-2 text-brand-700 dark:text-brand-300 font-bold text-sm group-hover:gap-3 transition-all">
-                        View Bans
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
-                    </div>
-                </a>{{/bansLink}}
-            </div>
+    {{#resources}}<section id="resources" class="wrap section">
+        <h2 class="sr-only">Resources</h2>
+        <div class="res">
+            {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" id="resource-stats-card"><h3>Player statistics</h3>{{#statsDescription}}<p>{{statsDescription}}</p>{{/statsDescription}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-right"/></svg></a>{{/statsLink}}
+            {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" id="resource-bans-card"><h3>Ban list</h3>{{#bansDescription}}<p>{{bansDescription}}</p>{{/bansDescription}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-right"/></svg></a>{{/bansLink}}
         </div>
     </section>{{/resources}}
 
-    {{#ruleGroups}}<!-- Rules Section -->
-    <section id="rules" class="py-20 bg-surface-100 dark:bg-surface-900 transition-colors duration-300">
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="text-center max-w-3xl mx-auto mb-12">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-4">COMMUNITY RULES</h2>
-                <p class="text-base text-slate-600 dark:text-slate-400">
-                    {{communityName}} is built on mutual respect. We strive to maintain a safe and enjoyable environment for everyone.
-                </p>
-            </div>
-            
-            <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
-                {{ruleGroups}}
-            </div>
-            
-            {{#discordLink}}<div class="mt-10 text-center">
-                <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="surface-card inline-flex items-center space-x-2 text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-xs px-4 py-2 rounded-full">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3.5 h-3.5"><use href="/icons.svg#icon-flag"/></svg>
-                    <span>See something wrong? File a report on Discord.</span>
-                </a>
-            </div>{{/discordLink}}
-        </div>
+    {{#ruleGroups}}<section id="rules" class="wrap section">
+        <div class="head"><h2 class="display">Community rules</h2></div>
+        <p class="rules-intro">{{communityName}} is built on mutual respect. We strive to maintain a safe and enjoyable environment for everyone.</p>
+        <div class="rules">{{ruleGroups}}</div>
+        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="report"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-flag"/></svg>See something wrong? File a report on Discord.</a>{{/discordLink}}
     </section>{{/ruleGroups}}
     </main>
 

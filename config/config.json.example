@@ -38,7 +38,6 @@
   ],
   "ruleGroups": [
     {
-      "icon": "shield",
       "title": "Community Rules",
       "rules": [
         {
@@ -72,7 +71,6 @@
       ]
     },
     {
-      "icon": "timer",
       "title": "Timer Rules",
       "rules": [
         {
