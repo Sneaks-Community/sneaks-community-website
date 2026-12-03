@@ -29,6 +29,60 @@
       "description": "Compete in a fast-paced 5v5 site retake scenario!"
     }
   ],
+  "ruleGroups": [
+    {
+      "icon": "shield",
+      "title": "Community Rules",
+      "rules": [
+        {
+          "title": "Respect",
+          "description": "Be considerate. Friendly banter is normal, but abuse, attacking, or leaking personal information is not tolerated."
+        },
+        {
+          "title": "Spam",
+          "description": "No voice/chat spam, including loud microphones, music, prank calls, or talking nonstop."
+        },
+        {
+          "title": "Cheating",
+          "description": "No cheating or hacking. We utilize a robust anti-cheat with administrative investigations for a clean gaming experience."
+        },
+        {
+          "title": "Bugs",
+          "description": "Do not exploit major, disruptive bugs; their use in community spaces is prohibited."
+        },
+        {
+          "title": "Staff",
+          "description": "Do not undermine administrative activities, impersonate admins, or waste their volunteered time."
+        },
+        {
+          "title": "Advertising",
+          "description": "No unsolicited advertising; subtle self-promotion via in-game names is permitted."
+        },
+        {
+          "title": "Discrimination",
+          "description": "Discrimination based on race, gender, or religion is not tolerated and is strictly enforced."
+        }
+      ]
+    },
+    {
+      "icon": "timer",
+      "title": "Timer Rules",
+      "rules": [
+        {
+          "title": "Account Sharing",
+          "description": "No account sharing. Violations result in bans for all accounts and removal of shared times."
+        },
+        {
+          "title": "Alt Accounts",
+          "description": "No alt accounts. Populating map/stage/bonus tops with more than one account is prohibited."
+        },
+        {
+          "title": "Exploits",
+          "description": "No abusing timer/engine exploits (e.g., super/crouch boosting, trigger hopping, abusing props, looping, etc). Report accidental times to avoid enforcement actions."
+        }
+      ]
+    }
+  ],
   "servers": [
     {
       "id": "example_server",

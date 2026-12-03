@@ -103,6 +103,15 @@ Example `config/config.json`:
   "modes": [
     { "icon": "waves", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
   ],
+  "ruleGroups": [
+    {
+      "icon": "shield",
+      "title": "Community Rules",
+      "rules": [
+        { "title": "Respect", "description": "Be considerate. Friendly banter is normal, but abuse is not tolerated." }
+      ]
+    }
+  ],
   "servers": [
     {
       "id": "surf_tier1",
@@ -123,6 +132,7 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
 | `modes` | One card per game mode under the servers; `icon` names a file in `public/icons/` without `.svg` | Mode cards hidden |
+| `ruleGroups` | The Rules section: each group has a `title`, an optional `icon` (as in `modes`) and a numbered list of `rules`, each with a `title` and `description` | Rules section and its nav links hidden |
 
 `config/config.json.example` has the full set used on snksrv.com.
 

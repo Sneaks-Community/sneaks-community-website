@@ -58,7 +58,7 @@
                         <a href="#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
                         <a href="#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
                         {{#resources}}<a href="#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-                        <a href="#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
+                        {{#ruleGroups}}<a href="#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
                     </div>
                 </div>
 
@@ -92,7 +92,7 @@
             <a href="#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
             <a href="#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
             {{#resources}}<a href="#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-            <a href="#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
+            {{#ruleGroups}}<a href="#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
             {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link mt-4 px-8 py-3 bg-brand-600 text-white rounded-lg btn-glow flex items-center gap-2">
                 <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
             </a>{{/discordLink}}
@@ -278,7 +278,7 @@
         </div>
     </section>{{/resources}}
 
-    <!-- Rules Section -->
+    {{#ruleGroups}}<!-- Rules Section -->
     <section id="rules" class="py-20 seam-top bg-surface-100 dark:bg-surface-900 ambient transition-colors duration-300">
         <div class="glow glow--rules"></div>
         <div class="grain"></div>
@@ -292,95 +292,7 @@
             </div>
             
             <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
-                <!-- Community Rules -->
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-shield"/></svg>
-                        Community Rules
-                    </h3>
-                    <div class="rules-columns reveal-stagger" id="community-rules-grid">
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">1</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Respect</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">Be considerate. Friendly banter is normal, but abuse, attacking, or leaking personal information is not tolerated.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">2</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Spam</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No voice/chat spam, including loud microphones, music, prank calls, or talking nonstop.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">3</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Cheating</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No cheating or hacking. We utilize a robust anti-cheat with administrative investigations for a clean gaming experience.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">4</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Bugs</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">Do not exploit major, disruptive bugs; their use in community spaces is prohibited.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">5</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Staff</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">Do not undermine administrative activities, impersonate admins, or waste their volunteered time.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">6</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Advertising</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No unsolicited advertising; subtle self-promotion via in-game names is permitted.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">7</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Discrimination</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">Discrimination based on race, gender, or religion is not tolerated and is strictly enforced.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Timer Rules -->
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-700 dark:text-brand-300"><use href="/icons.svg#icon-timer"/></svg>
-                        Timer Rules
-                    </h3>
-                    <div class="rules-columns reveal-stagger" id="timer-rules-grid">
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-700 dark:text-brand-300 font-bold text-[10px] mt-0.5">1</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Sharing</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No account sharing. Violations result in bans for all accounts and removal of shared times.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-700 dark:text-brand-300 font-bold text-[10px] mt-0.5">2</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Alt Accounts</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No alt accounts. Populating map/stage/bonus tops with more than one account is prohibited.</p>
-                            </div>
-                        </div>
-                        <div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg">
-                            <div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-700 dark:text-brand-300 font-bold text-[10px] mt-0.5">3</div>
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Exploits</h4>
-                                <p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">No abusing timer/engine exploits (e.g., super/crouch boosting, trigger hopping, abusing props, looping, etc). Report accidental times to avoid enforcement actions.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {{ruleGroups}}
             </div>
             
             {{#discordLink}}<div class="mt-10 text-center">
@@ -390,7 +302,7 @@
                 </a>
             </div>{{/discordLink}}
         </div>
-    </section>
+    </section>{{/ruleGroups}}
     </main>
 
     <!-- Footer -->

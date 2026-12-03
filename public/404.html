@@ -37,7 +37,7 @@
                         <a href="/#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
                         <a href="/#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
                         {{#resources}}<a href="/#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-                        <a href="/#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
+                        {{#ruleGroups}}<a href="/#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
                     </div>
                 </div>
 
@@ -69,7 +69,7 @@
             <a href="/#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
             <a href="/#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
             {{#resources}}<a href="/#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-            <a href="/#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
+            {{#ruleGroups}}<a href="/#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
             <a href="/#community" class="mobile-link mt-4 px-8 py-3 bg-brand-600 text-white rounded-lg btn-glow flex items-center gap-2">
                 <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
             </a>

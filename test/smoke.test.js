@@ -15,6 +15,10 @@ const COMMUNITY_NAME = 'Smoke Test Community';
 const TEST_CONFIG = {
     serversHeading: 'Smoke & Servers',
     modes: [{ icon: 'waves', title: 'Surf & Turf', description: 'Fast <b>maps</b>' }],
+    ruleGroups: [
+        { icon: 'shield', title: 'Be <i>nice</i>', rules: [{ title: 'One', description: 'First & foremost' }, { title: 'Two', description: 'Second' }] },
+        { title: 'No icon', rules: [{ title: 'Only', description: 'Alone' }] },
+    ],
     servers: [
         { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>' },
         { id: 'smoke_unnamed', host: '127.0.0.1', port: 2, type: 'csgo' },
@@ -261,9 +265,9 @@ test('GET /health answers on loopback', async () => {
 test('the shipped example config is loadable', () => {
     const example = JSON.parse(fs.readFileSync(path.join(root, 'config', 'config.json.example'), 'utf-8'));
     assert.ok(Array.isArray(example.servers) && example.servers.length > 0, 'example config has no servers');
-    for (const mode of example.modes ?? []) {
+    for (const { icon } of [...example.modes ?? [], ...example.ruleGroups ?? []]) {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- icon names from the shipped example
-        assert.ok(fs.existsSync(path.join(root, 'public', 'icons', `${mode.icon}.svg`)), `example mode icon "${mode.icon}" does not exist`);
+        assert.ok(icon === undefined || fs.existsSync(path.join(root, 'public', 'icons', `${icon}.svg`)), `example icon "${icon}" does not exist`);
     }
     for (const server of example.servers) {
         assert.ok(server.id && server.host && server.type, 'example server entry is missing a required field');
@@ -376,4 +380,25 @@ test('the server refuses to start on a mode icon that does not exist', async () 
     const { code, log } = await startup({ ...childEnv, CONFIG_PATH: configPath });
     assert.equal(code, 1);
     assert.match(log, /modes\[0\]\.icon/);
+});
+
+test('rule groups come from config.json, numbered and escaped', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    const rules = /<section id="rules"[\s\S]*?<\/section>/.exec(body)?.[0];
+    assert.ok(rules, 'the Rules section is missing');
+    assert.ok(rules.includes('Be &lt;i&gt;nice&lt;/i&gt;') && rules.includes('First &amp; foremost'), 'rule text missing or unescaped');
+    assert.equal(rules.includes('<i>nice</i>'), false, 'rule text was injected as raw HTML');
+    assert.deepEqual([...rules.matchAll(/>(\d+)<\/div>/g)].map((m) => m[1]), ['1', '2', '1'], 'each group numbers its own rules from 1');
+    assert.equal([...rules.matchAll(/icons\.svg#icon-/g)].length, 2, 'only the group with an icon (plus the report link) shows one');
+    assert.equal(body.includes('Account Sharing'), false, 'a built-in rule is still in the page');
+    assert.ok(body.includes('href="#rules"'), 'the nav lost its Rules link');
+});
+
+test('the server refuses to start on a rule with no description', async () => {
+    const configPath = path.join(temporaryDirectory, 'bad-rule.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
+    fs.writeFileSync(configPath, JSON.stringify({ ...TEST_CONFIG, ruleGroups: [{ title: 'x', rules: [{ title: 'y' }] }] }));
+    const { code, log } = await startup({ ...childEnv, CONFIG_PATH: configPath });
+    assert.equal(code, 1);
+    assert.match(log, /ruleGroups\[0\]\.rules\[0\]\.description/);
 });
