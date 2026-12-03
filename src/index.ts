@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
 import { logger } from './logger.js';
-import { escapeHtml, type ImageSet, type PageMode, type PageServer } from './markup.js';
+import { escapeHtml, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -211,15 +211,6 @@ for (const [index, group] of ruleGroups.entries()) {
     }
 }
 
-// The data-* attributes let script.js still render usable cards if /api/status fails.
-const serverPlaceholder = (server: PageServer): string => {
-    const name = escapeHtml(server.name);
-    const host = escapeHtml(server.host);
-    const port = escapeHtml(String(server.port));
-    // Same rows as the rendered card (name, address, bar), so the grid barely moves when data lands.
-    return `<div class="surface-card rounded-2xl p-4 motion-safe:animate-pulse w-full" data-name="${name}" data-host="${host}" data-port="${port}"><div class="mb-2"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div><div class="mt-4 h-4 flex items-center"><div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full"></div></div></div>`;
-};
-
 const ruleCard = (rule: RuleConfig, index: number): string =>
     `<div class="surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
 
@@ -229,7 +220,7 @@ const ruleGroup = (group: RuleGroupConfig): string => {
 };
 
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
-    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap font-bold text-brand-600 dark:text-brand-400 underline underline-offset-2 hover:text-brand-700 dark:hover:text-brand-300">${escapeHtml(help.link.label.trim())}</a>` : '';
+    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="inline-link">${escapeHtml(help.link.label.trim())}</a>` : '';
     return `${escapeHtml(help.text.trim())}${link}`;
 };
 
@@ -359,9 +350,8 @@ const brandingTokens = new Map<string, string>([
     ['tailwindCss', assetUrl('tailwind.css')],
     ['commonJs', assetUrl('common.js')],
     ['scriptJs', assetUrl('script.js')],
-    // One fixed-height placeholder per server keeps #fragment targets below the grid in place,
-    // and carries each name and address for crawlers that never run script.js.
-    ['serverSkeletons', pageServers.map(serverPlaceholder).join('')],
+    // Every name and address is in the page for crawlers and for when /api/status is down.
+    ['serverGroups', serverGroups(pageModes, pageServers)],
     // Logo tokens are trusted HTML markup (not user text), so they are injected raw. logoPath is
     // one of three fixed internal filenames, so there is nothing to escape.
     ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500'],

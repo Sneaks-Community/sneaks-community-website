@@ -11,3 +11,59 @@ export const escapeHtml = (value: string): string =>
 export interface ImageSet { src: string; srcset: string | null }
 export interface PageMode { id: string; title: string; description: string; image: ImageSet | null }
 export interface PageServer { id: string; name: string; host: string; port: number; mode: string | null }
+
+// 'A', 'A and B', 'A, B and C'.
+export const listTitles = (titles: readonly string[]): string =>
+    titles.length <= 1 ? (titles[0] ?? '') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1) ?? ''}`;
+
+const hasServer = (mode: PageMode, servers: readonly PageServer[]): boolean => servers.some((server) => server.mode === mode.id);
+
+export const featuredModes = (modes: readonly PageMode[], servers: readonly PageServer[]): PageMode[] =>
+    modes.filter((mode) => mode.image !== null && hasServer(mode, servers));
+
+// Titles of the modes that have servers but no image, in config order.
+export const otherModeTitles = (modes: readonly PageMode[], servers: readonly PageServer[]): string[] =>
+    modes.filter((mode) => mode.image === null && hasServer(mode, servers)).map((mode) => mode.title);
+
+const icon = (name: string): string =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-${name}"/></svg>`;
+
+// script.js fills the map and players in place, so rows never change size when data lands.
+export const serverRow = (server: PageServer, heading: 'h3' | 'h4' = 'h4'): string => {
+    const name = escapeHtml(server.name);
+    const address = escapeHtml(`${server.host}:${String(server.port)}`);
+    return `<div class="server-row" data-id="${escapeHtml(server.id)}" data-mode="${escapeHtml(server.mode ?? '')}" data-name="${name}" data-host="${escapeHtml(server.host)}" data-port="${String(server.port)}" data-state="pending">`
+        + `<div class="row-main"><${heading} class="row-name">${name}</${heading}><p class="row-meta"><span class="row-map"></span><span class="row-addr">${address}</span></p></div>`
+        + '<span class="row-players">Checking</span>'
+        + `<div class="row-ctl"><a class="row-connect" href="steam://connect/${address}" aria-label="Connect to ${name}">${icon('play')}Connect</a>`
+        + `<button type="button" class="copy-ip" data-ip="${address}" aria-label="Copy server address">${icon('copy')}</button></div>`
+        + '</div>';
+};
+
+const rows = (servers: readonly PageServer[], heading?: 'h3' | 'h4'): string =>
+    `<div class="rows">${servers.map((server) => serverRow(server, heading)).join('')}</div>`;
+
+export const serverGroups = (modes: readonly PageMode[], servers: readonly PageServer[]): string => {
+    const featured = featuredModes(modes, servers);
+    if (featured.length === 0) return `<div class="group group--plain">${rows(servers, 'h3')}</div>`;
+
+    const groups = featured.map((mode, index) => {
+        const { image } = mode;
+        if (!image) return '';
+        const srcset = image.srcset ? ` srcset="${image.srcset}" sizes="(min-width: 901px) 42vw, 100vw"` : '';
+        return `<div class="group${index % 2 === 1 ? ' group--flip' : ''}" id="mode-${mode.id}">`
+            + `<div class="shot"><img src="${image.src}"${srcset} loading="lazy" decoding="async" alt="">`
+            + `<div class="cap"><h3 class="mode-word display">${escapeHtml(mode.title)}</h3><p>${escapeHtml(mode.description)}</p></div></div>`
+            + rows(servers.filter((server) => server.mode === mode.id))
+            + '</div>';
+    });
+
+    const featuredIds = new Set(featured.map((mode) => mode.id));
+    const rest = servers.filter((server) => server.mode === null || !featuredIds.has(server.mode));
+    if (rest.length > 0) {
+        const others = listTitles(otherModeTitles(modes, servers));
+        groups.push('<div class="group group--more"><div class="label"><h3 class="mode-word display">More modes</h3>'
+            + `${others ? `<p>${escapeHtml(others)}</p>` : ''}</div>${rows(rest)}</div>`);
+    }
+    return groups.join('');
+};

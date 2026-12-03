@@ -36,14 +36,44 @@ const discordRequests = [];
 const discordStub = http.createServer((req, res) => {
     discordRequests.push(req.url);
     res.setHeader('Content-Type', 'application/json');
+    if (req.url.startsWith('/invites/failing')) {
+        res.statusCode = 500;
+        res.end('{}');
+        return;
+    }
     res.end(JSON.stringify(DISCORD_REPLY));
 });
 
-let child;
+// A second boot with one mode and no images, whose Discord invite always fails.
+const PLAIN_CONFIG = {
+    modes: [{ id: 'plain', title: 'Plain Mode', description: 'd' }],
+    servers: [{ id: 'plain_one', host: '127.0.0.1', port: 4, type: 'csgo', mode: 'plain' }],
+};
+
+// The featured mode's image. Written for the run only, never over an operator's file.
+const featuredImage = path.join(root, 'user-assets', 'modes', 'smoke-featured.svg');
+const createdPaths = [];
+const writeIfAbsent = (file, content) => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    if (fs.existsSync(file)) { return; }
+    const directory = path.dirname(file);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    if (!fs.existsSync(directory)) {
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+        fs.mkdirSync(directory, { recursive: true });
+        createdPaths.push(directory);
+    }
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    fs.writeFileSync(file, content);
+    createdPaths.push(file);
+};
+
+let main;
+let plain;
 let childEnv;
 let base;
+let plainBase;
 let temporaryDirectory;
-let output = '';
 
 // Boots a second server with `env` and resolves once it exits; startup checks exit before listening.
 const startup = (env) => new Promise((resolve) => {
@@ -64,20 +94,55 @@ const freePort = () => new Promise((resolve, reject) => {
     });
 });
 
+// Boots dist/index.js with `env` and `config`, resolving once /health answers.
+const serve = async (env, config) => {
+    const configPath = path.join(temporaryDirectory, `serve-${String(Date.now())}-${String(Math.random()).slice(2)}.json`);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
+    fs.writeFileSync(configPath, JSON.stringify(config));
+    const port = await freePort();
+    const url = `http://127.0.0.1:${String(port)}`;
+    const proc = spawn(process.execPath, ['dist/index.js'], { cwd: root, env: { ...env, PORT: String(port), CONFIG_PATH: configPath }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let log = '';
+    proc.stdout.on('data', (chunk) => { log += chunk; });
+    proc.stderr.on('data', (chunk) => { log += chunk; });
+    let exited = false;
+    proc.on('exit', (code) => { exited = true; log += `\n[server exited early with code ${String(code)}]`; });
+
+    // Poll rather than assume a fixed startup delay.
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+        assert.ok(!exited, `server did not stay up:\n${log}`);
+        try {
+            const res = await fetch(`${url}/health`);
+            if (res.ok) { break; }
+        } catch { /* not listening yet */ }
+        assert.ok(Date.now() < deadline, `server did not become ready in 20s:\n${log}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    const stop = async () => {
+        if (proc.exitCode !== null) { return; }
+        const done = new Promise((resolve) => proc.once('exit', resolve));
+        proc.kill('SIGTERM');
+        const timer = setTimeout(() => { proc.kill('SIGKILL'); }, 10_000);
+        await done;
+        clearTimeout(timer);
+    };
+    return { base: url, stop, log: () => log };
+};
+
 before(async () => {
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'snksrv-smoke-'));
-    const configPath = path.join(temporaryDirectory, 'config.json');
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
-    fs.writeFileSync(configPath, JSON.stringify(TEST_CONFIG));
+    writeIfAbsent(featuredImage, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 5"><rect width="8" height="5"/></svg>');
 
     await new Promise((resolve) => { discordStub.listen(0, '127.0.0.1', resolve); });
     const discordApiUrl = `http://127.0.0.1:${String(discordStub.address().port)}`;
 
-    const port = await freePort();
-    base = `http://127.0.0.1:${String(port)}`;
+    const configPath = path.join(temporaryDirectory, 'config.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
+    fs.writeFileSync(configPath, JSON.stringify(TEST_CONFIG));
     childEnv = {
         ...process.env,
-        PORT: String(port),
         CONFIG_PATH: configPath,
         COMMUNITY_NAME,
         COMMUNITY_ALIAS: 'smokey',
@@ -99,37 +164,19 @@ before(async () => {
         DISCORD_LINK: 'https://discord.gg/smoketest',
         DISCORD_API_URL: discordApiUrl,
     };
-    child = spawn(process.execPath, ['dist/index.js'], { cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
-
-    child.stdout.on('data', (chunk) => { output += chunk; });
-    child.stderr.on('data', (chunk) => { output += chunk; });
-
-    let exited = false;
-    child.on('exit', (code) => { exited = true; output += `\n[server exited early with code ${String(code)}]`; });
-
-    // Poll rather than assume a fixed startup delay.
-    const deadline = Date.now() + 20_000;
-    for (;;) {
-        assert.ok(!exited, `server did not stay up:\n${output}`);
-        try {
-            const res = await fetch(`${base}/health`);
-            if (res.ok) { break; }
-        } catch { /* not listening yet */ }
-        assert.ok(Date.now() < deadline, `server did not become ready in 20s:\n${output}`);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    main = await serve(childEnv, TEST_CONFIG);
+    base = main.base;
+    plain = await serve({ ...childEnv, DISCORD_LINK: 'https://discord.gg/failing' }, PLAIN_CONFIG);
+    plainBase = plain.base;
 });
 
 after(async () => {
-    if (child && child.exitCode === null) {
-        const exited = new Promise((resolve) => child.once('exit', resolve));
-        child.kill('SIGTERM');
-        const timer = setTimeout(() => { child.kill('SIGKILL'); }, 10_000);
-        await exited;
-        clearTimeout(timer);
-    }
+    await Promise.all([main?.stop(), plain?.stop()]);
     if (temporaryDirectory) {
         fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+    for (const created of createdPaths.toReversed()) {
+        fs.rmSync(created, { recursive: true, force: true });
     }
     discordStub.closeAllConnections();
     discordStub.close();
@@ -142,9 +189,9 @@ test('GET / serves the branded page with every token substituted', async () => {
     const body = await res.text();
     assert.ok(body.includes(COMMUNITY_NAME), 'COMMUNITY_NAME was not injected into the page');
     assert.equal(body.includes('{{'), false, 'page still contains an unsubstituted {{token}}');
-    // A short grid grows when the cards arrive, pushing every #fragment below it out of reach.
-    const skeletons = [...body.matchAll(/animate-pulse/g)].length;
-    assert.equal(skeletons, TEST_CONFIG.servers.length, 'skeleton count does not match configured servers');
+    // Rows are rendered whole on the server, so nothing below them moves when data lands.
+    assert.equal([...body.matchAll(/class="server-row"/g)].length, TEST_CONFIG.servers.length, 'row count does not match configured servers');
+    assert.equal(body.includes('animate-pulse'), false, 'pending rows must not pulse: nothing loops');
 });
 
 test('GET /icons.svg serves the sprite built from public/icons/', async () => {
@@ -234,8 +281,8 @@ test('a failed query logs why it failed, down to the last attempt', async () => 
     // Written as the entry turns offline above, but the log line can trail the HTTP response.
     const reason = /"reason":"Failed all \d+ attempts \(last attempt: [^"]+\)"/;
     const deadline = Date.now() + 5000;
-    while (!reason.test(output)) {
-        assert.ok(Date.now() < deadline, `no query failure reason logged:\n${output}`);
+    while (!reason.test(main.log())) {
+        assert.ok(Date.now() < deadline, `no query failure reason logged:\n${main.log()}`);
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
 });
@@ -267,7 +314,7 @@ test('Discord counts reach clients as two numbers, fetched on the server\'s own 
     // Exact shape: nothing else from Discord's reply may leak through.
     assert.deepEqual(body.discord, { online: 312, members: 4120 });
     // Every test above hit the API, yet Discord was asked once: requests cannot trigger a fetch.
-    assert.deepEqual(discordRequests, ['/invites/smoketest?with_counts=true']);
+    assert.deepEqual(discordRequests.filter((url) => url.includes('smoketest')), ['/invites/smoketest?with_counts=true']);
 });
 
 test('the nav links only to sections that render', async () => {
@@ -335,16 +382,38 @@ test('unset links are left out of the page and the structured data', async () =>
     assert.equal(notFound.includes('href="/#resources"'), false, 'the 404 nav links to a section that was left out');
 });
 
+const serversSection = (body) => /<section id="servers"[\s\S]*?<\/section>/.exec(body)[0];
+
 test('server names and addresses are in the HTML before any script runs', async () => {
-    const body = await (await fetch(`${base}/`)).text();
-    const grid = /<div id="server-grid"[^>]*>([\s\S]*?)<\/div>\s*<p id="copy-status"/.exec(body)[1];
-    assert.ok(grid.includes('Smoke &amp; Test &lt;Server&gt;'), 'configured name missing or unescaped');
-    assert.equal(grid.includes('<Server>'), false, 'server name was injected as raw HTML');
-    assert.ok(grid.includes('127.0.0.1:1') && grid.includes('127.0.0.1:2'), 'connect address missing');
-    assert.ok(grid.includes('smoke_unnamed'), 'a server without a name should show its id');
-    assert.ok(grid.includes('>2024</p>'), 'a numeric name should show as text');
-    assert.ok(grid.includes('data-name="Smoke &amp; Test &lt;Server&gt;" data-host="127.0.0.1" data-port="1"'), 'placeholders must carry what the status-failure fallback renders from');
-    assert.equal([...grid.matchAll(/motion-safe:animate-pulse/g)].length, TEST_CONFIG.servers.length, 'placeholders must pulse only when motion is allowed');
+    const servers = serversSection(await (await fetch(`${base}/`)).text());
+    assert.ok(servers.includes('Smoke &amp; Test &lt;Server&gt;'), 'configured name missing or unescaped');
+    assert.equal(servers.includes('<Server>'), false, 'server name was injected as raw HTML');
+    assert.ok(servers.includes('href="steam://connect/127.0.0.1:1"'), 'connect link missing');
+    assert.ok(servers.includes('aria-label="Connect to Smoke &amp; Test &lt;Server&gt;"'), 'connect link has no accessible name');
+    assert.ok(servers.includes('>smoke_unnamed</h4>'), 'a server without a name should show its id');
+    assert.ok(servers.includes('>2024</h4>'), 'a numeric name should show as text');
+    assert.equal([...servers.matchAll(/class="server-row"/g)].length, 3);
+});
+
+test('servers are grouped by featured mode', async () => {
+    const servers = serversSection(await (await fetch(`${base}/`)).text());
+    const featured = /id="mode-smoke-featured"[\s\S]*?(?=<div class="group|$)/.exec(servers)?.[0];
+    assert.ok(featured, 'the featured mode has no group');
+    assert.ok(featured.includes('src="/modes/smoke-featured.svg"') && featured.includes('loading="lazy"'), 'the featured group lacks its lazy image');
+    assert.ok(featured.includes('Fast &lt;b&gt;maps&lt;/b&gt;'), 'mode description missing or unescaped');
+    assert.ok(featured.includes('data-id="smoke_test"'), 'the featured server is not in its group');
+    const more = /class="group group--more"[\s\S]*$/.exec(servers)?.[0];
+    assert.ok(more, 'there is no More modes group');
+    assert.ok(more.includes('>More modes</h3>') && more.includes('<p>Retakes</p>'), 'More modes lacks its label or mode list');
+    assert.ok(more.includes('data-id="smoke_unnamed"') && more.includes('data-id="smoke_numeric"'), 'the other servers are not in More modes');
+    assert.equal(servers.includes('id="mode-smoke-plain"'), false, 'a mode without an image got its own group');
+});
+
+test('without mode images the servers form one plain list', async () => {
+    const servers = serversSection(await (await fetch(`${plainBase}/`)).text());
+    assert.equal([...servers.matchAll(/class="group group--plain"/g)].length, 1);
+    assert.equal(servers.includes('More modes'), false);
+    assert.equal(servers.includes('<img'), false);
 });
 
 test('structured data carries the logo, founding year and alias', async () => {

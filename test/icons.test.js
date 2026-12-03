@@ -13,6 +13,7 @@ const sources = [
     'public/common.js',
     'public/script.js',
     'src/index.ts',
+    'src/markup.ts',
 ];
 
 const available = new Set(
