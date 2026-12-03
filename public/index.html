@@ -55,7 +55,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
                 </button>
                 {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span id="discord-members" class="chip" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span></span><span class="sr-only"> members</span></span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
                 </a>{{/discordLink}}
                 <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileMenu">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-menu"/></svg>
@@ -72,7 +72,7 @@
             {{#ruleGroups}}<li><a href="#rules" class="mobile-link">Rules</a></li>{{/ruleGroups}}
         </ul>
         {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link btn btn-primary mt-7">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
         </a>{{/discordLink}}
         <button type="button" data-theme-toggle class="menu-theme">
             <span class="icon-btn" aria-hidden="true">
@@ -94,7 +94,7 @@
                     {{#heroTagline}}<p class="tag">{{heroTagline}}</p>{{/heroTagline}}
                     <div class="actions">
                         {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
                         </a>{{/discordLink}}
                         <a href="#servers" class="btn btn-secondary">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>Browse the servers
@@ -105,6 +105,22 @@
             {{heroIndex}}
         </div>
     </header>
+
+    {{#discordLink}}<section id="discord" class="band" aria-labelledby="discord-heading">
+        <div class="wrap band-inner">
+            <h2 id="discord-heading" class="display">{{discordHeading}}</h2>
+            <div>
+                <p id="discord-line">{{discordLine}}</p>
+                <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="btn btn-light">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+                </a>
+                <div class="elsewhere">
+                    {{#steamLink}}<a id="link-steam-band" href="{{steamLink}}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg>Steam group</a>{{/steamLink}}
+                    {{#twitchLink}}<a id="link-twitch-band" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg>Twitch</a>{{/twitchLink}}
+                </div>
+            </div>
+        </div>
+    </section>{{/discordLink}}
 
     {{#about}}<!-- About Section -->
     <section id="about" class="py-24 bg-surface-200 dark:bg-surface-900 transition-colors duration-300">
@@ -135,54 +151,6 @@
         {{#joinHelp}}<p class="howto"><b>How to join:</b> {{joinHelp}}</p>{{/joinHelp}}
         {{serverGroups}}
         <p id="copy-status" role="status" class="sr-only"></p>
-    </section>
-
-    <!-- Community Section -->
-    <section id="community" class="py-24 bg-surface-50 dark:bg-surface-900 transition-colors duration-300">
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid lg:grid-cols-2 gap-16 items-center">
-                <div id="community-text" class="space-y-6">
-                    <div>
-                        <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">THE HEART OF<br>THE COMMUNITY.</h2>
-                    </div>
-                    {{#discordLink}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Our Discord is our primary hub. It's the best place to find a squad, hang out, and be a part of the community.
-                    </p>{{/discordLink}}
-                    <div class="grid grid-cols-2 gap-4 pt-4">
-                        {{#steamLink}}<a id="link-steam-community" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="surface-card group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors"><title>Steam</title><use href="/icons.svg#icon-steam"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">Steam Group</span>
-                        </a>{{/steamLink}}
-                        {{#twitchLink}}<a id="link-twitch-community" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="surface-card group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-twitch"><title>Twitch</title><use href="/icons.svg#icon-twitch"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">Twitch</span>
-                        </a>{{/twitchLink}}
-                        {{#githubLink}}<a id="link-github-community" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="surface-card group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors"><title>GitHub</title><use href="/icons.svg#icon-github"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">GitHub</span>
-                        </a>{{/githubLink}}
-                    </div>
-                </div>
-                
-                {{#discordLink}}<div id="discord-widget" class="flex justify-center lg:justify-end">
-                  <div id="discord-card" class="relative isolate w-full max-w-[350px]">
-                    <div class="surface-card flex flex-col items-center text-center gap-6 p-10 rounded-2xl">
-                        <div class="w-16 h-16 rounded-2xl bg-brand-500/10 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 icon-discord"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg>
-                        </div>
-                        <div class="space-y-2">
-                            <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white tracking-tight">JOIN THE CONVERSATION</h3>
-                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed"><span id="discord-counts">Hundreds of members online.</span> Find a squad, hang out, and jump into the action on our Discord.</p>
-                        </div>
-                        <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg transition-all">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                        </a>
-                    </div>
-                  </div>
-                </div>{{/discordLink}}
-            </div>
-        </div>
     </section>
 
     {{#resources}}<!-- Resources Section -->

@@ -35,7 +35,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
                 </button>
                 {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
                 </a>{{/discordLink}}
                 <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileMenu">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-menu"/></svg>
@@ -52,7 +52,7 @@
             {{#ruleGroups}}<li><a href="/#rules" class="mobile-link">Rules</a></li>{{/ruleGroups}}
         </ul>
         {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link btn btn-primary mt-7">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
         </a>{{/discordLink}}
         <button type="button" data-theme-toggle class="menu-theme">
             <span class="icon-btn" aria-hidden="true">

@@ -343,21 +343,6 @@ button:focus-visible {
     .footer-inner { flex-direction: column; align-items: flex-start; }
 }
 
-/* Brand icon colors (CSP-compliant alternative to inline styles) */
-.icon-twitch {
-    color: #9146FF;
-}
-
-.icon-discord {
-    color: currentColor;
-}
-
-/* Discord icons on the brand CTA should always be white */
-.icon-discord.bg-brand-600,
-a.bg-brand-600 .icon-discord {
-    color: #FFFFFF;
-}
-
 /* Player bar width via CSS custom property (CSP-compliant) */
 .server-bar {
     width: var(--bar-width, 0%);
@@ -443,21 +428,6 @@ a.bg-brand-600 .icon-discord {
 .rules-columns > .rule-card {
     break-inside: avoid;
     margin-bottom: 0.5rem;
-}
-
-/* Member total inside the nav CTA. A dark inset chip, so it reads as a figure
-   attached to the button and not as more of its label. */
-.discord-members {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-right: -0.5rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 9999px;
-    background-color: rgb(0 0 0 / 0.22);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-variant-numeric: tabular-nums;
 }
 
 /* Logo: the white half needs a dark tile on a light page. */
@@ -775,4 +745,46 @@ a.bg-brand-600 .icon-discord {
     }
 
     .maps span { flex: none; }
+}
+
+/* Discord band: brand blue in both themes. */
+.band { background: var(--color-brand-600); color: #fff; }
+
+.band-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 56px;
+    align-items: end;
+    padding-block: clamp(64px, 10vh, 112px);
+}
+
+.band h2 { font-size: clamp(40px, 5vw, 76px); line-height: 0.95; }
+.band p { margin-bottom: 24px; font-size: 18px; line-height: 1.6; color: rgb(255 255 255 / 0.92); }
+
+.elsewhere {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.92);
+}
+
+.elsewhere:empty { display: none; }
+
+.elsewhere a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.4);
+    padding-bottom: 2px;
+}
+
+.elsewhere a:hover { border-bottom-color: #fff; }
+.elsewhere svg { width: 16px; height: 16px; }
+.band a:focus-visible { outline-color: #fff; }
+
+@media (max-width: 900px) {
+    .band-inner { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 }

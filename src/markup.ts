@@ -78,3 +78,21 @@ export const heroIndex = (modes: readonly PageMode[], servers: readonly PageServ
     const also = others ? `<p class="also">Also running<b>${escapeHtml(others)}</b></p>` : '';
     return `<nav class="mode-index" aria-label="Game modes">${words.join('')}${also}</nav>`;
 };
+
+export interface DiscordCounts { online: number; members: number }
+
+const SQUAD_LINE = 'Find a squad, hang out, and jump into the action.';
+
+// Mirrored in public/script.js, which keeps these current after the page loads.
+export const discordHeading = (counts: DiscordCounts | null): string => {
+    if (!counts) return 'Join us on Discord.';
+    return counts.online === 1 ? '1 person is in Discord right now.' : `${counts.online.toLocaleString('en-US')} people are in Discord right now.`;
+};
+
+export const discordLine = (counts: DiscordCounts | null): string => {
+    if (!counts) return SQUAD_LINE;
+    return `${counts.members.toLocaleString('en-US')} ${counts.members === 1 ? 'member' : 'members'}. ${SQUAD_LINE}`;
+};
+
+const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+export const compactCount = (n: number): string => compactFormat.format(n);

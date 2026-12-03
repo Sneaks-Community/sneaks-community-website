@@ -328,6 +328,29 @@ test('the nav links only to sections that render', async () => {
     assert.equal([...body.matchAll(/data-theme-toggle/g)].length, 2, 'expected a desktop and a menu theme toggle');
 });
 
+test('Discord counts are in the page itself', async () => {
+    const deadline = Date.now() + 5000;
+    let body;
+    for (;;) {
+        body = await (await fetch(`${base}/`)).text();
+        if (body.includes('312 people are in Discord right now.')) { break; }
+        assert.ok(Date.now() < deadline, 'the page never carried the Discord counts');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(body.includes('4,120 members. Find a squad, hang out, and jump into the action.'), 'the band line lacks the member count');
+    assert.ok(body.includes('<span class="chip-count">4.1K</span>'), 'the member chip lacks its count');
+    assert.equal(body.includes('data-discord-members hidden'), false, 'a member chip is hidden despite counts');
+    assert.ok(body.includes('id="link-steam-band"'), 'the band lost its Steam link');
+    assert.equal(body.includes('id="community"'), false, 'the community section is still in the page');
+    assert.equal(body.includes('Hundreds of members online'), false, 'the page still makes a size claim');
+
+    const plainBody = await (await fetch(`${plainBase}/`)).text();
+    assert.ok(plainBody.includes('Join us on Discord.'), 'no neutral heading without counts');
+    assert.ok(plainBody.includes('>Find a squad, hang out, and jump into the action.<'), 'the band line without counts is wrong');
+    const chips = [...plainBody.matchAll(/data-discord-members(.{7})/g)].map((m) => m[1]);
+    assert.ok(chips.length > 0 && chips.every((after) => after === ' hidden'), 'member chips must be hidden without counts');
+});
+
 test('GET /health answers on loopback', async () => {
     const res = await fetch(`${base}/health`);
     assert.equal(res.status, 200);
@@ -371,7 +394,7 @@ test('unset copy is left out and the title falls back to the community name', as
 test('unset links are left out of the page and the structured data', async () => {
     const body = await (await fetch(`${base}/`)).text();
     assert.ok(body.includes('href="https://steamcommunity.com/groups/smoke"'), 'a set link is missing');
-    for (const id of ['link-twitch-community', 'link-github-community', 'link-twitch-footer', 'link-github-footer', 'resources']) {
+    for (const id of ['link-twitch-band', 'link-twitch-footer', 'link-github-footer', 'resources']) {
         assert.equal(body.includes(`id="${id}"`), false, `#${id} should be left out when its link is unset`);
     }
     assert.equal(body.includes('href="#resources"'), false, 'the nav links to a section that was left out');

@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
 import { logger } from './logger.js';
-import { escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
+import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -425,14 +425,16 @@ const buildIconSprite = (): string => {
 };
 
 let iconSprite: string;
-let renderedIndexHtml: string;
-let rendered404Html: string;
+let indexTemplate: string;
+let notFoundTemplate: string;
+let renderedIndexHtml = '';
+let rendered404Html = '';
 let renderedRobotsTxt: string;
 let renderedSitemapXml: string;
 try {
     iconSprite = buildIconSprite();
-    renderedIndexHtml = renderBranding(fs.readFileSync(indexHtmlPath, 'utf-8'));
-    rendered404Html = renderBranding(fs.readFileSync(notFoundHtmlPath, 'utf-8'));
+    indexTemplate = fs.readFileSync(indexHtmlPath, 'utf-8');
+    notFoundTemplate = fs.readFileSync(notFoundHtmlPath, 'utf-8');
     renderedRobotsTxt = fs.readFileSync(robotsTxtPath, 'utf-8').replaceAll('{{siteUrl}}', () => siteUrl);
     renderedSitemapXml = fs.readFileSync(sitemapXmlPath, 'utf-8').replaceAll('{{siteUrl}}', () => siteUrl);
 } catch (error) {
@@ -725,10 +727,6 @@ const DISCORD_REFRESH_MS = 10 * 60_000;
 // Counts older than this are withheld, and the page falls back to its static copy.
 const DISCORD_MAX_STALE_MS = 60 * 60_000;
 
-interface DiscordCounts {
-    online: number;
-    members: number;
-}
 let discordCounts: { data: DiscordCounts; fetchedAt: number } | null = null;
 
 function resolveDiscordInviteCode(link: string): string | null {
@@ -766,10 +764,29 @@ const refreshDiscordCounts = async (inviteCode: string): Promise<void> => {
 const currentDiscordCounts = (): DiscordCounts | null =>
     discordCounts && discordCounts.fetchedAt > Date.now() - DISCORD_MAX_STALE_MS ? discordCounts.data : null;
 
+// The pages carry the counts, so they are rendered again whenever the counts may have changed.
+const renderPages = (): void => {
+    const counts = currentDiscordCounts();
+    brandingTokens.set('discordHeading', escapeHtml(discordHeading(counts)));
+    brandingTokens.set('discordLine', escapeHtml(discordLine(counts)));
+    brandingTokens.set('discordMembers', counts ? compactCount(counts.members) : '');
+    brandingTokens.set('discordCountsMissing', counts ? '' : 'yes');
+    renderedIndexHtml = renderBranding(indexTemplate);
+    rendered404Html = renderBranding(notFoundTemplate);
+};
+renderPages();
+
 const discordInviteCode = resolveDiscordInviteCode(discordLink);
 if (discordInviteCode) {
-    void refreshDiscordCounts(discordInviteCode);
-    setInterval(() => { void refreshDiscordCounts(discordInviteCode); }, DISCORD_REFRESH_MS).unref();
+    const refresh = async (): Promise<void> => {
+        try {
+            await refreshDiscordCounts(discordInviteCode);
+        } finally {
+            renderPages();
+        }
+    };
+    void refresh();
+    setInterval(() => { void refresh(); }, DISCORD_REFRESH_MS).unref();
 }
 
 // API Route for server status. Never blocks on a query: expired entries are served stale

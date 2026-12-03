@@ -56,23 +56,26 @@ function updateStatusLine() {
     line.querySelector('.status-dot').classList.toggle('status-dot--stale', stale || onlineCount === 0);
 }
 
-// Without counts (feature off, or Discord unreachable) the card keeps its static copy and
-// the nav chip stays hidden.
+// The page arrives with the counts it was rendered with; without new ones, they stay.
 const compactCount = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const SQUAD_LINE = 'Find a squad, hang out, and jump into the action.';
 function updateDiscordCounts(counts) {
     if (!counts) { return; }
     const online = Number(counts.online);
+    const members = Number(counts.members);
 
-    const label = document.getElementById('discord-counts');
-    if (label) {
-        label.textContent = `${online.toLocaleString('en-US')} ${online === 1 ? 'member' : 'members'} online now.`;
+    const heading = document.getElementById('discord-heading');
+    if (heading) {
+        heading.textContent = online === 1 ? '1 person is in Discord right now.' : `${online.toLocaleString('en-US')} people are in Discord right now.`;
     }
-
-    const chip = document.getElementById('discord-members');
-    if (chip) {
-        chip.querySelector('span').textContent = compactCount.format(Number(counts.members));
+    const line = document.getElementById('discord-line');
+    if (line) {
+        line.textContent = `${members.toLocaleString('en-US')} ${members === 1 ? 'member' : 'members'}. ${SQUAD_LINE}`;
+    }
+    document.querySelectorAll('[data-discord-members]').forEach((chip) => {
+        chip.querySelector('.chip-count').textContent = compactCount.format(members);
         chip.hidden = false;
-    }
+    });
 }
 
 // Fills one server-rendered row. 'pending' means the API has not heard back from that server yet.
