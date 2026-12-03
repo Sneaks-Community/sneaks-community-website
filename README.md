@@ -9,7 +9,7 @@ A highly configurable & lightweight static landing page designed for [Sneak's Co
 
 - **Server Status Dashboard:** Automatically pings a list of configurable servers via GameDig ([supported games](https://github.com/gamedig/node-gamedig/blob/master/GAMES_LIST.md)) to query live status, player counts, and maps.
 - **Configurable External Links:** Manage social media, community platforms, and the Discord invite link through environment variables.
-- **Dark/Light Mode Theme:** Beautiful user interface featuring motion animations and a togglabe theme.
+- **Dark/Light Mode Theme:** Beautiful user interface with a toggleable light and dark theme.
 - **Caching Mechanism:** Implements data caching to avoid spamming server queries.
 - **JSON Status Endpoint:** Exposes a `/api/status` JSON endpoint for live server status queries.
 

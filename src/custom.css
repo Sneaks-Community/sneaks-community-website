@@ -25,7 +25,6 @@
     --brand-border-dark: color-mix(in oklab, var(--color-brand-400) 45%, transparent);
     --brand-shadow: color-mix(in oklab, var(--color-brand-500) 40%, transparent);
     --brand-shadow-strong: color-mix(in oklab, var(--color-brand-500) 55%, transparent);
-    --accent-shadow: color-mix(in oklab, var(--color-accent-500) 35%, transparent);
 }
 
 html {
@@ -53,7 +52,7 @@ button:focus-visible {
 
 .dark a:focus-visible,
 .dark button:focus-visible {
-    outline-color: var(--color-accent-400);
+    outline-color: var(--color-brand-400);
 }
 
 /* Stops card widths jittering while the player count animates upward. */
@@ -83,11 +82,6 @@ button:focus-visible {
     background: var(--color-brand-700);
 }
 
-@keyframes ping-green {
-    from { transform: scale(1); opacity: 0.7; }
-    to { transform: scale(2.5); opacity: 0; }
-}
-
 .status-dot {
     position: relative;
     display: inline-block;
@@ -100,29 +94,9 @@ button:focus-visible {
     margin-right: 6px;
 }
 
-.status-dot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background-color: var(--color-live-500);
-    opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .status-dot::after {
-        animation: ping-green 1s cubic-bezier(0, 0, 0.2, 1) infinite;
-    }
-}
-
-/* No successful poll in a while: drop the live green and the ping, match the muted label. */
+/* No successful poll in a while: drop the live green, match the muted label. */
 .status-dot--stale {
     background-color: currentColor;
-}
-
-.status-dot--stale::after {
-    animation: none;
 }
 
 /* Footer icon container background */
@@ -206,36 +180,6 @@ a.bg-brand-600 .icon-discord {
     width: var(--bar-width, 0%);
 }
 
-.server-card--online .server-bar {
-    box-shadow: 0 0 8px color-mix(in oklab, var(--color-live-400) 60%, transparent);
-}
-
-/* Animate filled server player bar */
-
-@media (prefers-reduced-motion: no-preference) {
-    .server-card--online .server-bar {
-        overflow: hidden;
-    }
-
-    .server-card--online .server-bar::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        width: 70%;
-        pointer-events: none;
-        background: linear-gradient(to right,
-            transparent,
-            rgba(255, 255, 255, 0.75),
-            transparent);
-        animation: bar-sheen 2.4s ease-in-out infinite;
-    }
-}
-
-@keyframes bar-sheen {
-    from { translate: -110%; }
-    to { translate: 210%; }
-}
-
 /* Offline servers recede so live ones draw the eye. */
 .server-card--offline {
     opacity: 0.72;
@@ -306,206 +250,6 @@ a.bg-brand-600 .icon-discord {
     to { clip-path: circle(150% at var(--vt-x, 50%) var(--vt-y, 50%)); }
 }
 
-/* Rule card hover animation */
-.rule-card {
-    transform-origin: center center;
-    z-index: 1;
-}
-
-.rule-card {
-    transition: translate 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.25s ease,
-                border-color 0.25s ease;
-}
-
-.rule-card:hover {
-    border-color: var(--brand-border);
-}
-
-.dark .rule-card:hover {
-    border-color: var(--brand-border-dark);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .rule-card:hover {
-        translate: 0 -5px;
-        box-shadow: 0 10px 26px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    }
-
-    .dark .rule-card:hover {
-        box-shadow: 0 10px 26px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-}
-
-/* Layered hero / section backgrounds */
-
-/* Soft mesh-gradient glow. Subtle in light mode, richer against the near-black
-   dark surface. The lower source is the accent, so the mesh shifts hue across
-   the hero rather than being one blue at three strengths. */
-.brand-glow {
-    background:
-        radial-gradient(55% 50% at 18% 0%, color-mix(in oklab, var(--color-brand-500) 15%, transparent), transparent 70%),
-        radial-gradient(45% 45% at 85% 15%, color-mix(in oklab, var(--color-brand-400) 11%, transparent), transparent 70%),
-        radial-gradient(40% 45% at 60% 95%, color-mix(in oklab, var(--color-accent-600) 12%, transparent), transparent 70%);
-}
-
-.dark .brand-glow {
-    background:
-        radial-gradient(55% 50% at 18% 0%, color-mix(in oklab, var(--color-brand-500) 22%, transparent), transparent 70%),
-        radial-gradient(45% 45% at 85% 15%, color-mix(in oklab, var(--color-brand-400) 14%, transparent), transparent 70%),
-        radial-gradient(40% 45% at 60% 95%, color-mix(in oklab, var(--color-accent-600) 20%, transparent), transparent 70%);
-}
-
-/* Host for the decorative layers below. isolation keeps each section's own
-   stacking context, so a glow at z-0 can never paint over a neighbor's z-10
-   content. */
-.ambient {
-    position: relative;
-    isolation: isolate;
-    /* clip, not hidden: `overflow: hidden` makes this a scroll container, and a
-       view() timeline measures against its nearest ancestor scroll container.
-       That pinned every reveal inside these sections to a constant progress.
-       `clip` gives the same visual clipping without becoming a scroller. */
-    overflow: clip;
-}
-
-@supports not (overflow: clip) {
-    .ambient {
-        overflow: hidden;
-    }
-}
-
-/* Single-radial section accent. Position, size and tint come from custom
-   properties so each section gets one class instead of its own wrapper divs
-   (inline styles are not an option under the CSP). Strength is applied as
-   layer opacity rather than colour alpha, which keeps it compositable. */
-.glow {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: var(--glow-opacity, 0.18);
-    background: radial-gradient(
-        var(--glow-size, 60% 55%) at var(--glow-x, 50%) var(--glow-y, 0%),
-        var(--glow-color, var(--color-brand-500)),
-        transparent 72%);
-}
-
-.dark .glow {
-    opacity: var(--glow-opacity, 0.22);
-}
-
-.glow--about { --glow-x: 3%; --glow-y: 40%; --glow-size: 40% 62%; }
-/* This one is the only glow that moves (see glow-rise), so it bleeds past the
-   section it clips to: at inset 0 the lift dragged its top edge into view and
-   left an unlit band across the section top. Position and vertical radius are
-   percentages of the taller box, chosen to land the same as inset 0 would. */
-.glow--servers { --glow-x: 50%; --glow-y: 2%; --glow-size: 78% 50%; inset: -8% 0; }
-.glow--resources { --glow-x: 6%; --glow-y: 0%; --glow-size: 48% 72%; --glow-color: var(--color-accent-500); }
-.glow--community { --glow-x: 96%; --glow-y: 8%; --glow-size: 48% 72%; --glow-color: var(--color-accent-600); }
-.glow--rules { --glow-x: 50%; --glow-y: 112%; --glow-size: 72% 46%; }
-.glow--footer { --glow-x: 50%; --glow-y: 130%; --glow-size: 55% 320%; }
-
-/* Faint structural grid. --grid-line / --grid-size let the hero keep its
-   tighter, brighter lattice while sections get a wider, quieter one. */
-.bg-grid,
-.bg-grid-soft {
-    background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: var(--grid-size) var(--grid-size);
-}
-
-.bg-grid {
-    --grid-line: color-mix(in oklab, var(--color-brand-500) 10%, transparent);
-    --grid-size: 56px;
-    -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 10%, transparent 75%);
-    mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 10%, transparent 75%);
-}
-
-.dark .bg-grid {
-    --grid-line: rgba(255, 255, 255, 0.045);
-}
-
-.bg-grid-soft {
-    --grid-line: color-mix(in oklab, var(--color-brand-500) 7%, transparent);
-    --grid-size: 96px;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 0%, #000 15%, transparent 80%);
-    mask-image: radial-gradient(ellipse 85% 70% at 50% 0%, #000 15%, transparent 80%);
-}
-
-.dark .bg-grid-soft {
-    --grid-line: rgba(255, 255, 255, 0.03);
-}
-
-/* Brand hairline that fades out at both ends, replacing flat 1px borders
-   at section boundaries. Reads blue -> violet -> blue across its width. */
-.seam-top::before,
-.seam-bottom::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 1px;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(to right,
-        transparent,
-        color-mix(in oklab, var(--color-brand-500) 28%, transparent) 22%,
-        color-mix(in oklab, var(--color-accent-400) 45%, transparent) 50%,
-        color-mix(in oklab, var(--color-brand-500) 28%, transparent) 78%,
-        transparent);
-}
-
-.seam-top::before { top: 0; }
-.seam-bottom::after { bottom: 0; }
-
-/* Fine film grain to keep gradients from looking sterile/digital. Static: it
-   previously animated background-position forever, repainting a full-viewport
-   layer every ~1.3s on every page. */
-.grain {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: url("/grain.svg");
-    background-repeat: repeat;
-    opacity: 0.04;
-}
-
-.dark .grain {
-    opacity: 0.05;
-}
-
-/* Scroll-linked lift on the servers glow. Opacity peaks mid-section, so the
-   panel appears to light up as it passes through the viewport. Off the main
-   thread where view() timelines are supported; a no-op elsewhere. */
-.glow--servers { --glow-peak: 0.22; }
-.dark .glow--servers { --glow-peak: 0.3; }
-
-@supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-        .glow--servers {
-            animation: glow-rise linear both;
-            animation-timeline: view();
-            /* `cover` spans entry 0% to exit 100%. Written this way because the
-               minifier mangles `entry 0% exit 100%` into `entry exit 0%`. */
-            animation-range: cover;
-        }
-    }
-}
-
-/* Lift stays inside the layer's 8% bleed so no edge ever enters the section. */
-@keyframes glow-rise {
-    from { opacity: calc(var(--glow-peak) * 0.3); transform: translateY(4%); }
-    50% { opacity: var(--glow-peak); transform: translateY(0); }
-    to { opacity: calc(var(--glow-peak) * 0.3); transform: translateY(-4%); }
-}
-
 /* ------------------------------------------------------------------ */
 /* Card surface. Radius and padding stay as utilities in the markup;   */
 /* setting them here would beat those utilities and break the smaller  */
@@ -533,26 +277,6 @@ a.bg-brand-600 .icon-discord {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-/* Hover glow. An element's own background paints before its negative
-   z-index children, so this lands above the fill and below the content. */
-.surface-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 90% at 50% 0%,
-        color-mix(in oklab, var(--color-brand-400) 18%, transparent),
-        transparent 70%);
-    opacity: 0;
-    transition: opacity 0.35s ease;
-}
-
-.surface-card:hover::before {
-    opacity: 1;
-}
-
 /* Rule cards read as two columns but flow from natural 1-n document order,
    so screen readers and any column count agree. */
 .rules-columns {
@@ -571,116 +295,6 @@ a.bg-brand-600 .icon-discord {
     margin-bottom: 0.5rem;
 }
 
-/* Signature accent: a slow conic sweep haloing the Discord card. Softness
-   comes from wide transparent stops rather than filter: blur(), so the
-   animation stays a composited transform. */
-.aurora {
-    position: absolute;
-    /* Kept tight: the community section clips overflow, and at 1024-1280px the
-       card sits only ~32px from that edge. */
-    inset: -10%;
-    z-index: -1;
-    border-radius: 9999px;
-    pointer-events: none;
-    opacity: 0.4;
-    background: conic-gradient(from 0deg,
-        transparent 0deg,
-        color-mix(in oklab, var(--color-brand-400) 60%, transparent) 55deg,
-        transparent 125deg,
-        color-mix(in oklab, var(--color-accent-500) 50%, transparent) 215deg,
-        transparent 300deg,
-        transparent 360deg);
-}
-
-.dark .aurora {
-    opacity: 0.55;
-}
-
-/* Only spins while on screen; script.js toggles the class. will-change is
-   scoped to that state so the layer is not promoted for the whole page life. */
-@media (prefers-reduced-motion: no-preference) {
-    .aurora.is-visible {
-        animation: aurora-spin 22s linear infinite;
-        will-change: transform;
-    }
-}
-
-@keyframes aurora-spin {
-    to { transform: rotate(1turn); }
-}
-
-/* Hero mesh fades up to full brightness on arrival, then holds */
-.glow-intro {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-/* `both`: backwards so it starts dark rather than flashing at full brightness
-   before the first frame, forwards so it holds lit once done. */
-@media (prefers-reduced-motion: no-preference) {
-    .glow-intro {
-        animation: glow-in 1.2s ease-out both;
-    }
-}
-
-@keyframes glow-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-/* Shared card hover: gentle lift + brand glow */
-
-/* DO NOT SCALE - Text becomes blurry */
-.card-hover {
-    transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.3s ease,
-                border-color 0.3s ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    /* The inset highlight is repeated here because box-shadow replaces rather
-       than adds to the .surface-card value. */
-    .card-hover:hover {
-        translate: 0 -6px;
-        box-shadow: 0 14px 34px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-        border-color: var(--brand-border);
-    }
-
-    .dark .card-hover:hover {
-        box-shadow: 0 16px 40px -14px var(--brand-shadow-strong), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        border-color: var(--brand-border-dark);
-    }
-}
-
-/* Icon chips tilt and lift with their parent card */
-.icon-chip {
-    transition: scale 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.3s ease,
-                background-color 0.3s ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .card-hover:hover .icon-chip,
-    .group:hover .icon-chip {
-        scale: 1.08;
-        rotate: -4deg;
-        box-shadow: 0 6px 18px -8px var(--accent-shadow);
-    }
-}
-
-/* Nav solidifies slightly once the user scrolls past the hero top */
-nav.nav-scrolled {
-    background-color: rgba(255, 255, 255, 0.92);
-    border-color: rgba(0, 0, 0, 0.08);
-}
-
-.dark nav.nav-scrolled {
-    background-color: color-mix(in oklab, var(--color-surface-950) 75%, transparent);
-    border-color: rgba(255, 255, 255, 0.08);
-}
-
 /* Underline wipes out from the left on hover and focus. */
 .nav-link {
     position: relative;
@@ -695,9 +309,7 @@ nav.nav-scrolled {
     pointer-events: none;
     transform-origin: 0 50%;
     scale: 0 1;
-    background: linear-gradient(to right,
-        var(--color-brand-500),
-        var(--color-accent-400));
+    background: var(--color-brand-500);
     transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -705,50 +317,6 @@ nav.nav-scrolled {
 .nav-link:focus-visible::after,
 .nav-link[aria-current]::after {
     scale: 1 1;
-}
-
-.nav-progress {
-    position: absolute;
-    inset: auto 0 -1px 0;
-    height: 1px;
-    z-index: 1;
-    pointer-events: none;
-    transform-origin: 0 50%;
-    scale: 0 1;
-    background: linear-gradient(to right,
-        var(--color-brand-600),
-        var(--color-accent-400));
-    box-shadow: 0 0 8px var(--brand-shadow);
-}
-
-.dark .nav-progress {
-    background: linear-gradient(to right,
-        var(--color-brand-500),
-        var(--color-accent-300));
-}
-
-@supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) {
-        .nav-progress {
-            animation-name: nav-progress;
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: scroll(root block);
-        }
-    }
-}
-
-@keyframes nav-progress {
-    to { scale: 1 1; }
-}
-
-/* Primary CTA brand glow */
-.btn-glow {
-    box-shadow: 0 8px 24px -8px var(--brand-shadow-strong);
-}
-
-.btn-glow:hover {
-    box-shadow: 0 10px 30px -8px color-mix(in oklab, var(--color-brand-500) 75%, transparent);
 }
 
 /* Member total inside the nav CTA. A dark inset chip, so it reads as a figure
@@ -764,136 +332,6 @@ nav.nav-scrolled {
     font-size: 0.75rem;
     line-height: 1rem;
     font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .discord-members {
-        animation: glow-in 0.4s ease-out both;
-    }
-}
-
-/* Scroll reveals: played once, on a timer, when initReveals marks them .is-revealed.
-   An animation rather than a transition, so the cards' own hover transitions survive. */
-@media (prefers-reduced-motion: no-preference) {
-    .js-reveal :is(.reveal, .reveal-stagger > *):not(.is-revealed) {
-        opacity: 0;
-    }
-
-    .js-reveal :is(.reveal, .reveal-stagger > *).is-revealed {
-        animation: reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    }
-
-    .js-reveal .reveal--left.is-revealed { animation-name: reveal-left; }
-    .js-reveal .reveal--scale.is-revealed { animation-name: reveal-scale; }
-}
-
-@supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-        /* Seams draw themselves out from the centre as their section arrives.
-           One name on .ambient resolves per-section: a pseudo-element's
-           timeline lookup walks up to its own section, not a shared one. */
-        .ambient {
-            view-timeline-name: --section;
-        }
-
-        /* Sections only. The footer carries a seam too, but it sits at the page
-           bottom and never travels more than its own height past cover 0%
-           (~6% of its cover range on a tall viewport), so any usable range
-           would leave it permanently part-drawn. It stays static. */
-        section.seam-top::before,
-        section.seam-bottom::after {
-            animation-name: seam-draw;
-            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-            animation-fill-mode: both;
-            animation-timeline: --section;
-            animation-range-start: cover 0%;
-            animation-range-end: cover 32%;
-        }
-
-        /* The bottom seam is still below the fold during the range above, so
-           it needs a later one or it is already drawn by the time it arrives. */
-        section.seam-bottom::after {
-            animation-range-start: cover 45%;
-            animation-range-end: cover 75%;
-        }
-
-        /* Hero parallax. Both layers read the hero's own geometry, matching
-           the section-targeted range the JS version used. */
-        #home {
-            view-timeline-name: --hero;
-        }
-
-        /* Longhands, not the shorthand: a nameless `animation: linear both`
-           minifies down to `animation: none` and loses the fill mode. */
-        #hero-glow,
-        #hero-content {
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: --hero;
-            animation-range: exit 0% exit 100%;
-        }
-
-        #hero-glow { animation-name: hero-glow-exit; }
-        #hero-content { animation-name: hero-content-exit; }
-    }
-}
-
-@keyframes reveal-up {
-    from { opacity: 0; transform: translateY(28px); }
-}
-
-@keyframes reveal-left {
-    from { opacity: 0; transform: translateX(-36px); }
-}
-
-@keyframes reveal-scale {
-    from { opacity: 0; transform: scale(0.95); }
-}
-
-/* Centre-out, and done by 80% so a section that runs out of scroll leaves its
-   seam fully drawn rather than clipped short. `scale`, not `transform`: the
-   seam is a pseudo-element of a section that may own transform elsewhere. */
-@keyframes seam-draw {
-    from { scale: 0 1; }
-    80% { scale: 1 1; }
-}
-
-@keyframes hero-glow-exit {
-    to { opacity: 0.25; transform: translateY(140px); }
-}
-
-@keyframes hero-content-exit {
-    to { opacity: 0; transform: translateY(70px); }
-}
-
-/* Hero headline word reveal: each word sits in an overflow-clipped
-   wrapper so the JS-driven translateY reads as a "mask up" reveal. */
-.reveal-line {
-    display: inline-block;
-    overflow: hidden;
-    vertical-align: top;
-    /* Room for descenders inside the overflow clip. The negative margin cancels
-       the added box height so the tight hero line-spacing is unchanged. */
-    padding-bottom: 0.35em;
-    margin-bottom: -0.23em;
-}
-
-.reveal-word {
-    display: inline-block;
-    padding-bottom: 0.3em;
-    margin-bottom: -0.3em;
-}
-
-/* Hero start state for script.js to animate from. Gated on .js-reveal, which
-   theme-init.js drops if script.js never takes over. */
-@media (prefers-reduced-motion: no-preference) {
-    .js-reveal .reveal-word {
-        transform: translateY(110%);
-    }
-
-    .js-reveal .hero-rest {
-        opacity: 0;
-    }
 }
 
 /* Custom logo styling */

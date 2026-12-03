@@ -157,8 +157,8 @@ test('GET /icons.svg serves the sprite built from public/icons/', async () => {
 test('hashed asset URLs are served immutable, bare ones are not', async () => {
     const body = await (await fetch(`${base}/`)).text();
     const hashed = [...body.matchAll(/(?:src|href)="(\/[^"]+\?v=[\w-]+)"/g)].map((m) => m[1]);
-    // theme-init.js, tailwind.css, lib/motion.js, common.js, script.js
-    assert.equal(hashed.length, 5, `expected 5 hashed asset URLs, got ${String(hashed.length)}`);
+    // theme-init.js, tailwind.css, common.js, script.js
+    assert.equal(hashed.length, 4, `expected 4 hashed asset URLs, got ${String(hashed.length)}`);
 
     for (const url of hashed) {
         const res = await fetch(`${base}${url}`);
@@ -175,6 +175,13 @@ test('hashed asset URLs are served immutable, bare ones are not', async () => {
     const wrong = await fetch(`${base}/tailwind.css?v=wrong`);
     assert.equal(wrong.status, 200);
     assert.equal(wrong.headers.get('cache-control'), 'public, max-age=300');
+});
+
+test('the page ships no animation library or decorative layers', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    assert.equal(/lib\/motion/.test(body), false, 'the page still loads the animation library');
+    assert.equal(/class="[^"]*\b(glow|grain|bg-grid|aurora|ambient|seam-top|seam-bottom|reveal|btn-glow)\b/.test(body), false, 'a decorative layer is still in the page');
+    assert.equal((await fetch(`${base}/lib/motion.js`)).status, 404, 'the animation library is still served');
 });
 
 test('GET /api/status answers without waiting for an unreachable server', async () => {

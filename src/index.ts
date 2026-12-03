@@ -226,11 +226,11 @@ const modeCard = (mode: ModeConfig): string =>
     `<div class="group space-y-1"><div class="flex justify-center mb-3"><div class="icon-chip w-11 h-11 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${mode.icon}"/></svg></div></div><h3 class="font-bold text-slate-900 dark:text-white mb-2">${escapeHtml(mode.title.trim())}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(mode.description.trim())}</p></div>`;
 
 const ruleCard = (rule: RuleConfig, index: number): string =>
-    `<div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
+    `<div class="surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
 
 const ruleGroup = (group: RuleGroupConfig): string => {
     const icon = group.icon ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${group.icon}"/></svg>` : '';
-    return `<div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">${icon}${escapeHtml(group.title.trim())}</h3><div class="rules-columns reveal-stagger">${group.rules.map(ruleCard).join('')}</div></div>`;
+    return `<div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">${icon}${escapeHtml(group.title.trim())}</h3><div class="rules-columns">${group.rules.map(ruleCard).join('')}</div></div>`;
 };
 
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
@@ -322,7 +322,6 @@ const brandingTokens = new Map<string, string>([
     // Hashes are base64url over fixed filenames, so there is nothing to escape.
     ['themeInitJs', assetUrl('theme-init.js')],
     ['tailwindCss', assetUrl('tailwind.css')],
-    ['motionJs', assetUrl('lib/motion.js')],
     ['commonJs', assetUrl('common.js')],
     ['scriptJs', assetUrl('script.js')],
     // One fixed-height placeholder per server keeps #fragment targets below the grid in place,
@@ -492,8 +491,7 @@ function setStaticCacheHeaders(res: express.Response, filePath: string): void {
         res.setHeader('Cache-Control', `public, max-age=${String(IMMUTABLE_MAX_AGE)}, immutable`);
         return;
     }
-    const isVendorLibrary = filePath.includes(`${path.sep}lib${path.sep}`); // e.g. lib/motion.js
-    const maxAge = LONG_CACHE_RE.test(filePath) || isVendorLibrary ? STATIC_LONG_MAX_AGE : STATIC_SHORT_MAX_AGE;
+    const maxAge = LONG_CACHE_RE.test(filePath) ? STATIC_LONG_MAX_AGE : STATIC_SHORT_MAX_AGE;
     res.setHeader('Cache-Control', `public, max-age=${String(maxAge)}`);
 }
 

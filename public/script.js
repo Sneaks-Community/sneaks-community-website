@@ -1,4 +1,4 @@
-// Homepage-specific logic: server status grid, scroll animations, config link set,
+// Homepage-specific logic: server status grid, config link set,
 // scroll spy. Shared logic (theme, mobile menu, custom logo, icons) lives in common.js,
 // which loads before this file.
 
@@ -8,17 +8,6 @@ function escapeHTML(str) {
     div.textContent = str;
     return div.innerHTML;
 }
-
-// Motion is a progressive enhancement loaded from /lib/motion.js. If it fails to load,
-// window.Motion is undefined — so read it defensively. Destructuring it directly would
-// throw here at module scope and take down every feature on the page (theme, menu, etc.).
-const Motion = window.Motion ?? {};
-const { animate, stagger } = Motion;
-const motionReady = typeof animate === 'function';
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Treat a missing animation library like reduced-motion: reveal content statically,
-// skip animation.
-const animationsOff = prefersReducedMotion || !motionReady;
 
 // The server caches /api/status for 60s and sends max-age=60, so a background poll must
 // revalidate or the browser cache would double the staleness window.
@@ -98,7 +87,7 @@ const CARD_STATES = {
     unknown: { card: '', text: 'text-slate-500 dark:text-slate-400', bar: 'bg-slate-400/30', label: 'UNKNOWN' },
 };
 
-function serverCard(server, background) {
+function serverCard(server) {
     // The card holds two controls (connect, copy address), so the steam:// link is a
     // stretched overlay anchor rather than the card element itself: a <button> nested
     // inside an <a> is invalid and announces badly.
@@ -117,10 +106,10 @@ function serverCard(server, background) {
     const state = CARD_STATES[server.status] ?? CARD_STATES.offline;
     // A down server would only launch the game into a failed connect.
     const connectable = state !== CARD_STATES.offline;
-    card.className = `group relative surface-card${connectable ? ' card-hover' : ''} p-4 rounded-2xl server-card ${state.card}${background ? '' : ' opacity-0 translate-y-2'}`;
+    card.className = `group relative surface-card${connectable ? ' card-hover' : ''} p-4 rounded-2xl server-card ${state.card}`;
 
     const onlineCount = server.status === 'online'
-        ? `<span class="player-count" data-target="${currentPlayers}">0</span>/${escapeHTML(server.maxplayers || '?')}`
+        ? `<span class="player-count">${currentPlayers}</span>/${escapeHTML(server.maxplayers || '?')}`
         : state.label;
 
     card.innerHTML = `
@@ -198,7 +187,7 @@ async function fetchServerStatus({ background = false } = {}) {
         const controls = () => grid.querySelectorAll('a, button');
         const focusIndex = [...controls()].indexOf(document.activeElement);
 
-        grid.replaceChildren(...data.data.map((server) => serverCard(server, background)));
+        grid.replaceChildren(...data.data.map((server) => serverCard(server)));
 
         if (focusIndex >= 0) { controls().item(focusIndex)?.focus({ preventScroll: true }); }
 
@@ -210,32 +199,6 @@ async function fetchServerStatus({ background = false } = {}) {
             }
         });
 
-        // Animate Server Cards in with stagger
-        if (!animationsOff && !background) {
-            animate(
-                ".server-card",
-                { opacity: [0, 1], y: [10, 0] },
-                { duration: 0.5, delay: stagger(0.1) }
-            );
-            // Count player numbers up from zero for a premium feel
-            document.querySelectorAll('.player-count').forEach(el => {
-                const target = Number(el.getAttribute('data-target')) || 0;
-                if (target <= 0) { el.textContent = '0'; return; }
-                animate(0, target, {
-                    duration: 0.9,
-                    ease: [0.33, 1, 0.68, 1],
-                    onUpdate: (v) => { el.textContent = Math.round(v); },
-                });
-            });
-        } else {
-            // Reduced motion, or a background refresh: show the final state immediately.
-            document.querySelectorAll(".server-card").forEach(el => {
-                el.classList.remove('opacity-0', 'translate-y-2');
-            });
-            document.querySelectorAll('.player-count').forEach(el => {
-                el.textContent = el.getAttribute('data-target') || '0';
-            });
-        }
     } catch (e) {
         console.error("Failed to fetch servers", e);
         // Don't leave the page wrong for a whole refresh cycle over a blip.
@@ -248,7 +211,7 @@ async function fetchServerStatus({ background = false } = {}) {
         notice.setAttribute('role', 'status');
         notice.className = 'col-span-full text-sm text-slate-600 dark:text-slate-400';
         notice.textContent = 'Live status is unavailable right now. Retrying automatically; you can still connect below.';
-        grid.replaceChildren(notice, ...servers.map((server) => serverCard(server, true)));
+        grid.replaceChildren(notice, ...servers.map((server) => serverCard(server)));
     } finally {
         fetchInProgress = false;
         if (!background) { grid.setAttribute('aria-busy', 'false'); }
@@ -308,65 +271,6 @@ function initCopyIp() {
             status.textContent = '';
         }, 1500);
     });
-}
-
-// Animations specific logic
-function initAnimations() {
-    // Nav bar: condense / solidify on scroll
-    const nav = document.querySelector('nav');
-    window.addEventListener('scroll', () => {
-        const scrolled = window.scrollY > 50;
-        nav.classList.toggle('shadow-md', scrolled);
-        nav.classList.toggle('nav-scrolled', scrolled);
-    }, { passive: true });
-
-    // Hero reveal: headline words mask up, then subtitle + CTAs fade in
-    const heroWords = document.querySelectorAll("#hero-title .reveal-word");
-    const heroRest = document.querySelectorAll("#hero-content > p, #hero-content > div");
-    if (!animationsOff) {
-        animate(heroWords,
-            { y: ['110%', '0%'] },
-            { duration: 0.9, delay: stagger(0.12), ease: [0.22, 1, 0.36, 1] }
-        );
-        animate(heroRest,
-            { opacity: [0, 1], y: [24, 0] },
-            { duration: 0.7, delay: stagger(0.12, { startDelay: 0.35 }), ease: 'easeOut' }
-        );
-    } else {
-        heroWords.forEach(el => { el.style.transform = 'none'; });
-        heroRest.forEach(el => el.classList.remove('hero-rest'));
-    }
-
-    // Rule-card hover lift/glow is handled in CSS (.rule-card:hover) for
-    // performance and to respect prefers-reduced-motion without JS.
-}
-
-// Play each scroll reveal once as it comes into view. Elements that arrive in the
-// same callback (a grid row, or everything on screen at load) are staggered.
-function initReveals() {
-    const observer = new IntersectionObserver((entries) => {
-        entries.filter((entry) => entry.isIntersecting).forEach((entry, i) => {
-            entry.target.style.animationDelay = `${i * 90}ms`;
-            entry.target.classList.add('is-revealed');
-            observer.unobserve(entry.target);
-        });
-    }, { threshold: 0.25 });
-
-    document.querySelectorAll('.reveal, .reveal-stagger > *').forEach((el) => observer.observe(el));
-}
-
-// Keep the aurora sweep off the compositor while it is scrolled out of view.
-function initAurora() {
-    const aurora = document.querySelector('.aurora');
-    if (!aurora || prefersReducedMotion) { return; }
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            aurora.classList.toggle('is-visible', entry.isIntersecting);
-        });
-    }, { rootMargin: '15% 0px' });
-
-    observer.observe(aurora);
 }
 
 // URL hash updates + the matching nav link's underline. aria-current doubles as
@@ -434,12 +338,8 @@ function initStatusPolling() {
 
 // Main Initialization (homepage-specific; shared init runs from common.js)
 document.addEventListener("DOMContentLoaded", () => {
-    initReveals();
-    initAnimations();
     initScrollSpy();
-    initAurora();
     initCopyIp();
     fetchServerStatus();
     initStatusPolling();
-    window.revealReady = true; // last, so a throw in any init above leaves it unset
 });

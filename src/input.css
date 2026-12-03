@@ -25,15 +25,6 @@
     --color-brand-900: #214254;
     --color-brand-950: #152b37;
 
-    /* Secondary accent. Analogous to the brand blue, used sparingly (hero type,
-       one side of each glow, the aurora, the nav progress, the seam centre) so
-       the page gains chromatic depth without a second competing brand colour. */
-    --color-accent-200: #ded7ff;
-    --color-accent-300: #c3b5ff;
-    --color-accent-400: #a08cff;
-    --color-accent-500: #7c5cff;
-    --color-accent-600: #6544e0;
-    --color-accent-700: #5133b8;
 
     /* "Live" green, shared by the online status dot and the player bar so a
        populated server reads as active rather than as more brand chrome. */
