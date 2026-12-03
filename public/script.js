@@ -49,6 +49,8 @@ function scheduleRetry(delay) {
 // The "Live" badge must stop claiming live when polls stop landing.
 const STALE_AFTER_MS = 3 * REFRESH_MS;
 let lastSuccess = 0; // until a poll lands: stale, but with no age to show
+// Live green means a server is up, not only that the poll landed.
+let anyOnline = false;
 
 // The age is aria-hidden so a screen reader hears the Live -> Stale transition once rather
 // than a new minute count every cycle.
@@ -63,7 +65,7 @@ function updateFreshness() {
 
     if (label.textContent !== text) { label.textContent = text; }
     indicator.querySelector('.live-age').textContent = stale && lastSuccess > 0 ? ` ${String(Math.floor(age / 60_000))}m` : '';
-    indicator.querySelector('.status-dot').classList.toggle('status-dot--stale', stale);
+    indicator.querySelector('.status-dot').classList.toggle('status-dot--stale', stale || !anyOnline);
     // Normally desktop-only, but a stale warning is worth showing on phones too.
     indicator.classList.toggle('hidden', !stale);
 }
@@ -176,6 +178,7 @@ async function fetchServerStatus({ background = false } = {}) {
         }
 
         lastSuccess = Date.now();
+        anyOnline = data.data.some((server) => server.status === 'online');
         updateFreshness();
         updateDiscordCounts(data.discord);
 
