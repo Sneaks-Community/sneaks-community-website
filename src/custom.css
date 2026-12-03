@@ -560,8 +560,11 @@ button:focus-visible {
     .group--flip .shot { order: 0; }
     .shot { min-height: 0; aspect-ratio: 16 / 10; }
     .rows { padding: 4px 20px 12px; }
-    .server-row { grid-template-columns: minmax(0, 1fr) 84px; gap: 10px 16px; }
-    .row-ctl { grid-column: 1 / -1; }
+    /* The name gets the full width; players sit beside the controls. */
+    .server-row { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px 16px; }
+    .row-main { grid-column: 1 / -1; }
+    .row-ctl { grid-row: 2; grid-column: 1; }
+    .row-players { grid-row: 2; grid-column: 2; }
     .row-connect { flex: 1; height: 44px; }
     .copy-ip { width: 44px; height: 44px; }
     .label { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -672,17 +675,15 @@ button:focus-visible {
     .mode-index { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
     .mode-index > * { padding: 14px 0; }
 
-    /* One line on phones, clipped rather than wrapped. */
+    /* One line on phones: a name that does not fit wraps onto the hidden second line whole. */
     .maps {
         flex-direction: row;
-        gap: 16px;
+        flex-wrap: wrap;
+        gap: 0 16px;
         min-height: 1.4em;
         max-height: 1.4em;
         overflow: hidden;
-        mask-image: linear-gradient(to right, #000 85%, transparent);
     }
-
-    .maps span { flex: none; }
 }
 
 /* Discord band: brand blue in both themes. */
