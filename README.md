@@ -106,7 +106,7 @@ Example `config/config.json`:
   "aboutHeading": "OVER A DECADE OF GAMING.",
   "globalReach": "Servers in the US with an international community.",
   "modes": [
-    { "icon": "waves", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
+    { "id": "surf", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
   ],
   "ruleGroups": [
     {
@@ -123,7 +123,8 @@ Example `config/config.json`:
       "host": "127.0.0.1",
       "port": 27015,
       "type": "csgo",
-      "name": "Tier 1 Surf"
+      "name": "Tier 1 Surf",
+      "mode": "surf"
     }
   ]
 }
@@ -137,10 +138,23 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 | `joinHelp` | A line under the servers heading on how to join: `text`, plus an optional `link` with a `label` and `url` shown after it | Omitted |
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
-| `modes` | One card per game mode under the servers; `icon` names a file in `public/icons/` without `.svg` | Mode cards hidden |
+| `modes` | The game modes. Each has an `id` (lowercase letters, digits and hyphens, unique), a `title` and a `description`. A server joins a mode by naming its `id` in the server's `mode`. Modes with an image (see [Images](#images)) get their own server group | One plain server list |
 | `ruleGroups` | The Rules section: each group has a `title`, an optional `icon` (as in `modes`) and a numbered list of `rules`, each with a `title` and `description` | Rules section and its nav links hidden |
 
 `config/config.json.example` has the full set used on snksrv.com.
+
+#### Images
+
+Images are optional and found by file name in `user-assets/` when the app starts; restart it after adding or removing one. There are no config keys for them.
+
+| File | Shows |
+| --- | --- |
+| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit |
+| `hero.svg`, or `hero-1600.webp` with an optional `hero-2560.webp` | The large image beside the community name, on desktop only. Phones never download it |
+
+A mode with an image is featured: its servers get their own group with the image, and its title appears in the hero. Servers of every other mode go in a last group named More modes. With no mode images the servers form one plain list.
+
+Keep WebP files small, since they load on every desktop visit: at most 50 KB at 800 px wide, 150 KB at 1600 px and 300 KB at 2560 px (quality around 75 is usually enough).
 
 ### Docker Deployment
 

@@ -13,6 +13,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
 import { logger } from './logger.js';
+import { escapeHtml, type ImageSet, type PageMode, type PageServer } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -35,10 +36,12 @@ interface ServerConfig {
     port: number;
     type: string;
     name?: string;
+    mode?: string;
 }
 
+// `icon` from older configs is accepted and ignored.
 interface ModeConfig {
-    icon: string;
+    id: string;
     title: string;
     description: string;
 }
@@ -180,9 +183,15 @@ const globalReach = config.globalReach?.trim() ?? '';
 const modes = config.modes ?? [];
 if (!Array.isArray(modes)) failConfig('"modes" must be an array');
 for (const [index, mode] of modes.entries()) {
-    if (!isText(mode.title)) failConfig(`modes[${String(index)}].title must be a non-empty string`);
-    if (!isText(mode.description)) failConfig(`modes[${String(index)}].description must be a non-empty string`);
-    if (!isIcon(mode.icon)) failConfig(`modes[${String(index)}].icon must name an icon in public/icons/ (without .svg)`);
+    const at = `modes[${String(index)}]`;
+    if (typeof mode.id !== 'string' || !/^[a-z0-9-]+$/.test(mode.id)) failConfig(`${at}.id must be lowercase letters, digits and hyphens`);
+    const first = modes.findIndex((other) => other.id === mode.id);
+    if (first !== index) failConfig(`${at}.id duplicates modes[${String(first)}].id`);
+    if (!isText(mode.title)) failConfig(`${at}.title must be a non-empty string`);
+    if (!isText(mode.description)) failConfig(`${at}.description must be a non-empty string`);
+}
+for (const [index, server] of config.servers.entries()) {
+    if (server.mode !== undefined && !modes.some((mode) => mode.id === server.mode)) failConfig(`servers[${String(index)}].mode names no mode in "modes"`);
 }
 const { joinHelp } = config;
 if (joinHelp !== undefined) {
@@ -202,28 +211,14 @@ for (const [index, group] of ruleGroups.entries()) {
     }
 }
 
-// Pre-render index.html with community branding. The values are fixed for the process
-// lifetime (the container is restarted to pick up env changes), so render once at startup.
-const escapeHtml = (value: string): string =>
-    value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-
 // The data-* attributes let script.js still render usable cards if /api/status fails.
-const serverPlaceholder = (server: ServerConfig): string => {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-conversion -- name isn't type-checked in config JSON
-    const name = escapeHtml(String(server.name ?? server.id));
+const serverPlaceholder = (server: PageServer): string => {
+    const name = escapeHtml(server.name);
     const host = escapeHtml(server.host);
     const port = escapeHtml(String(server.port));
     // Same rows as the rendered card (name, address, bar), so the grid barely moves when data lands.
     return `<div class="surface-card rounded-2xl p-4 motion-safe:animate-pulse w-full" data-name="${name}" data-host="${host}" data-port="${port}"><div class="mb-2"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div><div class="mt-4 h-4 flex items-center"><div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full"></div></div></div>`;
 };
-
-const modeCard = (mode: ModeConfig): string =>
-    `<div class="group space-y-1"><div class="flex justify-center mb-3"><div class="icon-chip w-11 h-11 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${mode.icon}"/></svg></div></div><h3 class="font-bold text-slate-900 dark:text-white mb-2">${escapeHtml(mode.title.trim())}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(mode.description.trim())}</p></div>`;
 
 const ruleCard = (rule: RuleConfig, index: number): string =>
     `<div class="surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
@@ -250,6 +245,46 @@ const detectLogoPath = (): string | null => {
 };
 const logoPath = detectLogoPath();
 if (logoPath) logger.info({ logoPath }, 'Custom logo detected in user-assets');
+
+// `base` is relative to user-assets/, e.g. modes/surf. An SVG wins; otherwise every WebP width present.
+const detectImage = (base: string, widths: readonly number[]): ImageSet | null => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- base is a fixed name or a pattern-checked mode id
+    const exists = (file: string): boolean => fs.existsSync(path.join(userAssetsPath, file));
+    if (exists(`${base}.svg`)) return { src: `/${base}.svg`, srcset: null };
+    const present = widths.filter((width) => exists(`${base}-${String(width)}.webp`)).sort((a, b) => a - b);
+    if (present.length === 0) return null;
+    return {
+        src: `/${base}-${String(present[0])}.webp`,
+        srcset: present.map((width) => `/${base}-${String(width)}.webp ${String(width)}w`).join(', '),
+    };
+};
+
+const pageModes: PageMode[] = modes.map((mode) => ({
+    id: mode.id,
+    title: mode.title.trim(),
+    description: mode.description.trim(),
+    image: detectImage(`modes/${mode.id}`, [800, 1600, 2560]),
+}));
+const pageServers: PageServer[] = config.servers.map((server) => ({
+    id: server.id,
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-conversion -- name isn't type-checked in config JSON
+    name: String(server.name ?? server.id),
+    host: server.host,
+    port: server.port,
+    mode: server.mode ?? null,
+}));
+for (const mode of pageModes) {
+    if (mode.image) logger.info({ mode: mode.id, image: mode.image.src }, 'Mode image detected in user-assets');
+}
+
+const heroImage = ((): 'svg' | 'webp' | 'webp2x' | null => {
+    const hero = detectImage('hero', [1600, 2560]);
+    if (!hero) return null;
+    if (!hero.srcset) return 'svg';
+    if (!hero.srcset.includes('-1600.webp')) return null;
+    return hero.srcset.includes('-2560.webp') ? 'webp2x' : 'webp';
+})();
+if (heroImage) logger.info({ heroImage }, 'Hero image detected in user-assets');
 
 // JSON-LD structured data (Organization + WebSite) serialized from branding values and
 // injected raw via {{structuredData}} because renderBranding() HTML-escapes quotes.
@@ -314,11 +349,9 @@ const brandingTokens = new Map<string, string>([
     ['globalReach', escapeHtml(globalReach)],
     // Section flag only: a heading with no copy under it is left out, nav links included.
     ['about', aboutParagraph1 || aboutParagraph2 || globalReach ? 'shown' : ''],
-    // Icon names are pattern-checked at startup, so they need no escaping.
-    ['modeCards', modes.map(modeCard).join('')],
     ['ruleGroups', ruleGroups.map(ruleGroup).join('')],
     // Mode titles under Servers in the phone menu.
-    ['menuModes', modes.map((mode) => escapeHtml(mode.title.trim())).join(' · ')],
+    ['menuModes', pageModes.map((mode) => escapeHtml(mode.title)).join(' · ')],
     ['joinHelp', joinHelp ? joinHelpMarkup(joinHelp) : ''],
     ['structuredData', structuredData],
     // Hashes are base64url over fixed filenames, so there is nothing to escape.
@@ -328,7 +361,7 @@ const brandingTokens = new Map<string, string>([
     ['scriptJs', assetUrl('script.js')],
     // One fixed-height placeholder per server keeps #fragment targets below the grid in place,
     // and carries each name and address for crawlers that never run script.js.
-    ['serverSkeletons', config.servers.map(serverPlaceholder).join('')],
+    ['serverSkeletons', pageServers.map(serverPlaceholder).join('')],
     // Logo tokens are trusted HTML markup (not user text), so they are injected raw. logoPath is
     // one of three fixed internal filenames, so there is nothing to escape.
     ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500'],

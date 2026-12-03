@@ -15,14 +15,17 @@ const COMMUNITY_NAME = 'Smoke Test Community';
 const TEST_CONFIG = {
     serversHeading: 'Smoke & Servers',
     joinHelp: { text: 'Install <the game>', link: { label: 'Get it', url: 'https://example.com/?a=1&b=2' } },
-    modes: [{ icon: 'waves', title: 'Surf & Turf', description: 'Fast <b>maps</b>' }],
+    modes: [
+        { id: 'smoke-featured', icon: 'no-such-icon', title: 'Surf & Turf', description: 'Fast <b>maps</b>' },
+        { id: 'smoke-plain', title: 'Retakes', description: 'Plain' },
+    ],
     ruleGroups: [
         { icon: 'shield', title: 'Be <i>nice</i>', rules: [{ title: 'One', description: 'First & foremost' }, { title: 'Two', description: 'Second' }] },
         { title: 'No icon', rules: [{ title: 'Only', description: 'Alone' }] },
     ],
     servers: [
-        { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>' },
-        { id: 'smoke_unnamed', host: '127.0.0.1', port: 2, type: 'csgo' },
+        { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>', mode: 'smoke-featured' },
+        { id: 'smoke_unnamed', host: '127.0.0.1', port: 2, type: 'csgo', mode: 'smoke-plain' },
         { id: 'smoke_numeric', host: '127.0.0.1', port: 3, type: 'csgo', name: 2024 },
     ],
 };
@@ -288,7 +291,11 @@ test('the shipped example config is loadable', () => {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- icon names from the shipped example
         assert.ok(icon === undefined || fs.existsSync(path.join(root, 'public', 'icons', `${icon}.svg`)), `example icon "${icon}" does not exist`);
     }
+    const modeIds = (example.modes ?? []).map((mode) => mode.id);
+    for (const id of modeIds) { assert.match(id, /^[a-z0-9-]+$/, `example mode id "${id}" is not lowercase letters, digits and hyphens`); }
+    assert.equal(new Set(modeIds).size, modeIds.length, 'example mode ids are not unique');
     for (const server of example.servers) {
+        assert.ok(server.mode === undefined || modeIds.includes(server.mode), `example server "${server.id}" names an unknown mode`);
         assert.ok(server.id && server.host && server.type, 'example server entry is missing a required field');
         assert.ok(Number.isInteger(server.port) && server.port > 0 && server.port < 65_536, 'example server port is invalid');
     }
@@ -382,24 +389,40 @@ test('the server refuses to start without COMMUNITY_NAME', async () => {
     assert.match(log, /COMMUNITY_NAME is required/);
 });
 
-test('the servers heading, join help and game-mode cards come from config.json', async () => {
+test('the servers heading and join help come from config.json, and mode cards are gone', async () => {
     const body = await (await fetch(`${base}/`)).text();
     assert.match(body, />Smoke &amp; Servers<\/h2>/);
     assert.ok(body.includes('Install &lt;the game&gt; <a href="https://example.com/?a=1&amp;b=2"'), 'join help missing or unescaped');
-    assert.ok(body.includes('Surf &amp; Turf') && body.includes('Fast &lt;b&gt;maps&lt;/b&gt;'), 'mode card missing or unescaped');
+    assert.equal(body.includes('id="modes-grid"'), false, 'the mode cards section is still in the page');
     assert.equal(body.includes('<b>maps</b>'), false, 'mode text was injected as raw HTML');
-    assert.ok(body.includes('/icons.svg#icon-waves'), 'mode icon missing');
     assert.equal(body.includes('KZ Climb'), false, 'a built-in mode card is still in the page');
     assert.equal(body.includes('CS:GO'), false, 'the page still names a game nobody configured');
 });
 
-test('the server refuses to start on a mode icon that does not exist', async () => {
-    const configPath = path.join(temporaryDirectory, 'bad-icon.json');
+// Boots with TEST_CONFIG changed by `patch` and returns what startup() saw.
+const startupWith = async (name, patch) => {
+    const configPath = path.join(temporaryDirectory, `${name}.json`);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
-    fs.writeFileSync(configPath, JSON.stringify({ ...TEST_CONFIG, modes: [{ icon: 'no-such-icon', title: 'x', description: 'y' }] }));
-    const { code, log } = await startup({ ...childEnv, CONFIG_PATH: configPath });
+    fs.writeFileSync(configPath, JSON.stringify({ ...TEST_CONFIG, ...patch }));
+    return startup({ ...childEnv, CONFIG_PATH: configPath });
+};
+
+test('the server refuses to start on a mode without an id', async () => {
+    const { code, log } = await startupWith('no-mode-id', { modes: [{ title: 'x', description: 'y' }], servers: [TEST_CONFIG.servers[2]] });
     assert.equal(code, 1);
-    assert.match(log, /modes\[0\]\.icon/);
+    assert.match(log, /modes\[0\]\.id/);
+});
+
+test('the server refuses to start on two modes with the same id', async () => {
+    const { code, log } = await startupWith('dup-mode-id', { modes: [{ id: 'a', title: 'x', description: 'y' }, { id: 'a', title: 'z', description: 'w' }], servers: [TEST_CONFIG.servers[2]] });
+    assert.equal(code, 1);
+    assert.match(log, /modes\[1\]\.id/);
+});
+
+test('the server refuses to start on a server naming a mode that does not exist', async () => {
+    const { code, log } = await startupWith('bad-server-mode', { servers: [{ ...TEST_CONFIG.servers[0], mode: 'nope' }] });
+    assert.equal(code, 1);
+    assert.match(log, /servers\[0\]\.mode/);
 });
 
 test('rule groups come from config.json, numbered and escaped', async () => {
