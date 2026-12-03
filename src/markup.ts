@@ -28,12 +28,12 @@ export const otherModeTitles = (modes: readonly PageMode[], servers: readonly Pa
 const icon = (name: string): string =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-${name}"/></svg>`;
 
-// script.js fills the map and players in place, so rows never change size when data lands.
+// script.js fills the map and players in place; the address leads so it never moves when a map arrives.
 export const serverRow = (server: PageServer, heading: 'h3' | 'h4' = 'h4'): string => {
     const name = escapeHtml(server.name);
     const address = escapeHtml(`${server.host}:${String(server.port)}`);
     return `<div class="server-row" data-id="${escapeHtml(server.id)}" data-mode="${escapeHtml(server.mode ?? '')}" data-name="${name}" data-host="${escapeHtml(server.host)}" data-port="${String(server.port)}" data-state="pending">`
-        + `<div class="row-main"><${heading} class="row-name">${name}</${heading}><p class="row-meta"><span class="row-map"></span><span class="row-addr">${address}</span></p></div>`
+        + `<div class="row-main"><${heading} class="row-name">${name}</${heading}><p class="row-meta"><span class="row-addr">${address}</span><span class="row-map"></span></p></div>`
         + '<span class="row-players">Checking</span>'
         + `<div class="row-ctl"><a class="row-connect" href="steam://connect/${address}" aria-label="Connect to ${name}">${icon('play')}Connect</a>`
         + `<button type="button" class="copy-ip" data-ip="${address}" aria-label="Copy server address">${icon('copy')}</button></div>`
@@ -97,7 +97,7 @@ export const discordLine = (counts: DiscordCounts | null): string => {
 const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 export const compactCount = (n: number): string => compactFormat.format(n);
 
-// `icon` from older configs is accepted and ignored.
+// An `icon` key is accepted and ignored.
 export interface RuleGroupConfig { title: string; rules: { title: string; description: string }[] }
 
 // Numbered by a CSS counter, so the list stays a plain <ol>.

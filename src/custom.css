@@ -394,6 +394,8 @@ button:focus-visible {
 .head h2 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.95; }
 
 .status {
+    flex: 1;
+    text-align: right;
     font-size: 14px;
     color: var(--muted);
     white-space: nowrap;
@@ -475,10 +477,11 @@ button:focus-visible {
 
 .server-row:first-child { border-top: 0; }
 .row-name { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
-.row-meta { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-.row-map { font-size: 14px; font-weight: 600; color: var(--link); overflow-wrap: anywhere; }
+/* Always one line, so a map arriving never changes the row's height. */
+.row-meta { margin-top: 5px; display: flex; gap: 14px; align-items: center; min-width: 0; height: 20px; line-height: 20px; }
+.row-map { min-width: 0; font-size: 14px; font-weight: 600; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-map:empty { display: none; }
-.row-addr { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-addr { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .row-players {
     font-size: 14px;
@@ -555,6 +558,7 @@ button:focus-visible {
 
 @media (max-width: 900px) {
     .head { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .status { text-align: left; }
     .group,
     .group--flip { grid-template-columns: minmax(0, 1fr); }
     .group--flip .shot { order: 0; }

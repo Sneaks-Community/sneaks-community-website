@@ -1,6 +1,5 @@
-// Shared logic used by every page (homepage + 404): theme, mobile menu, custom logo,
-// icons. Loaded before each page's own script. Page-specific behaviour (server grid,
-// scroll animations, config link sets) lives in script.js.
+// Shared by every page (homepage + 404): theme toggles, phone menu, footer year.
+// Loaded before each page's own script; homepage behaviour lives in script.js.
 
 // Theme Initialization and Logic
 function initTheme() {

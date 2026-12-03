@@ -5,7 +5,7 @@
 // revalidate or the browser cache would double the staleness window.
 const REFRESH_MS = 60_000;
 // Servers the API has not resolved yet settle within seconds, so chase them rather than
-// leaving a card blank until the next full refresh. A failed poll is retried on a slower
+// leaving a row blank until the next full refresh. A failed poll is retried on a slower
 // beat. The budget is capped and refilled each refresh cycle, so a persistent problem can
 // never turn into an unbounded request loop.
 const PENDING_RETRY_MS = 1500;
@@ -32,6 +32,8 @@ const STALE_AFTER_MS = 3 * REFRESH_MS;
 let lastSuccess = 0;
 let lastFailed = false;
 let onlineCount = 0;
+// Servers the API has heard back from; until one has, the line keeps saying Checking.
+let resolvedCount = 0;
 
 // The age is aria-hidden so a screen reader hears the count change, not a new minute every cycle.
 function updateStatusLine() {
@@ -41,7 +43,7 @@ function updateStatusLine() {
     const age = Date.now() - lastSuccess;
     const stale = lastSuccess === 0 || age > STALE_AFTER_MS;
     let text = 'Checking';
-    if (lastSuccess > 0) {
+    if (lastSuccess > 0 && resolvedCount > 0) {
         text = `${String(onlineCount)} ${onlineCount === 1 ? 'server' : 'servers'} online`;
     } else if (lastFailed) {
         text = 'Live status unavailable';
@@ -49,7 +51,7 @@ function updateStatusLine() {
     const label = line.querySelector('.status-text');
     if (label.textContent !== text) { label.textContent = text; }
     let ageText = '';
-    if (lastSuccess > 0) {
+    if (lastSuccess > 0 && resolvedCount > 0) {
         ageText = age < 90_000 ? ' · updated just now' : ` · updated ${String(Math.floor(age / 60_000))}m ago`;
     }
     line.querySelector('.status-age').textContent = ageText;
@@ -146,6 +148,7 @@ async function fetchServerStatus() {
         lastSuccess = Date.now();
         lastFailed = false;
         onlineCount = data.data.filter((server) => server.status === 'online').length;
+        resolvedCount = data.data.filter((server) => server.status !== 'pending').length;
         updateDiscordCounts(data.discord);
 
         if (data.pending > 0) {

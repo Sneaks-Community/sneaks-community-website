@@ -12,8 +12,9 @@ import { GameDig } from 'gamedig';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
+import { detectHeroImage, detectImage } from './images.js';
 import { logger } from './logger.js';
-import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, ruleGroup, type RuleGroupConfig, serverGroups } from './markup.js';
+import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type PageMode, type PageServer, ruleGroup, type RuleGroupConfig, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -39,7 +40,7 @@ interface ServerConfig {
     mode?: string;
 }
 
-// `icon` from older configs is accepted and ignored.
+// An `icon` key is accepted and ignored.
 interface ModeConfig {
     id: string;
     title: string;
@@ -95,7 +96,7 @@ if (!communityName) {
 }
 const communityEstablished = Number(process.env.COMMUNITY_ESTABLISHED) || undefined;
 const communityAlias = (process.env.COMMUNITY_ALIAS ?? '').trim();
-// Discord invite URL used by the "JOIN DISCORD" CTAs and the community Join card.
+// Discord invite URL used by the Join Discord buttons and the Discord band.
 const discordLink = (process.env.DISCORD_LINK ?? '').trim();
 
 // External social/community links, injected directly into the server-rendered anchors so
@@ -105,7 +106,7 @@ const twitchLink = (process.env.TWITCH_LINK ?? '').trim();
 const githubLink = (process.env.GITHUB_LINK ?? '').trim();
 const profileLinks = [discordLink, steamLink, twitchLink, githubLink].filter(Boolean);
 
-// Resource-card destinations (Player Statistics / Ban List).
+// Resource link destinations (Player statistics / Ban list).
 const statsLink = (process.env.STATS_LINK ?? '').trim();
 const bansLink = (process.env.BANS_LINK ?? '').trim();
 const statsDescription = (process.env.STATS_DESCRIPTION ?? '').trim();
@@ -215,24 +216,11 @@ const detectLogoPath = (): string | null => {
 const logoPath = detectLogoPath();
 if (logoPath) logger.info({ logoPath }, 'Custom logo detected in user-assets');
 
-// `base` is relative to user-assets/, e.g. modes/surf. An SVG wins; otherwise every WebP width present.
-const detectImage = (base: string, widths: readonly number[]): ImageSet | null => {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- base is a fixed name or a pattern-checked mode id
-    const exists = (file: string): boolean => fs.existsSync(path.join(userAssetsPath, file));
-    if (exists(`${base}.svg`)) return { src: `/${base}.svg`, srcset: null };
-    const present = widths.filter((width) => exists(`${base}-${String(width)}.webp`)).sort((a, b) => a - b);
-    if (present.length === 0) return null;
-    return {
-        src: `/${base}-${String(present[0])}.webp`,
-        srcset: present.map((width) => `/${base}-${String(width)}.webp ${String(width)}w`).join(', '),
-    };
-};
-
 const pageModes: PageMode[] = modes.map((mode) => ({
     id: mode.id,
     title: mode.title.trim(),
     description: mode.description.trim(),
-    image: detectImage(`modes/${mode.id}`, [800, 1600, 2560]),
+    image: detectImage(userAssetsPath, `modes/${mode.id}`, [800, 1600, 2560]),
 }));
 const pageServers: PageServer[] = config.servers.map((server) => ({
     id: server.id,
@@ -246,13 +234,7 @@ for (const mode of pageModes) {
     if (mode.image) logger.info({ mode: mode.id, image: mode.image.src }, 'Mode image detected in user-assets');
 }
 
-const heroImage = ((): 'svg' | 'webp' | 'webp2x' | null => {
-    const hero = detectImage('hero', [1600, 2560]);
-    if (!hero) return null;
-    if (!hero.srcset) return 'svg';
-    if (!hero.srcset.includes('-1600.webp')) return null;
-    return hero.srcset.includes('-2560.webp') ? 'webp2x' : 'webp';
-})();
+const heroImage = detectHeroImage(userAssetsPath);
 if (heroImage) logger.info({ heroImage }, 'Hero image detected in user-assets');
 
 // A CSS background inside a desktop media query, so phones never request it.
@@ -321,7 +303,7 @@ const brandingTokens = new Map<string, string>([
     ['bansLink', escapeHtml(bansLink)],
     ['statsDescription', escapeHtml(statsDescription)],
     ['bansDescription', escapeHtml(bansDescription)],
-    // Section flag only: the Resources section and its nav links need at least one card.
+    // Section flag only: the Resources section and its nav links need at least one link.
     ['resources', statsLink || bansLink ? 'shown' : ''],
     ['heroTagline', escapeHtml(heroTagline)],
     ['aboutParagraph1', escapeHtml(aboutParagraph1)],
@@ -646,7 +628,7 @@ const queryServer = async (server: ServerConfig): Promise<ServerStatusData | nul
 };
 
 // GameDig should always settle, but a query that never did would hold this server's inFlight
-// slot forever and freeze its card at the last known value.
+// slot forever and freeze its row at the last known value.
 const withWatchdog = async (query: Promise<ServerStatusData | null>): Promise<ServerStatusData | null> => {
     let timer: NodeJS.Timeout | undefined;
     const watchdog = new Promise<null>((resolve) => {
@@ -698,7 +680,7 @@ const refreshServer = (server: ServerConfig): void => {
     inFlight.set(server.id, query);
 };
 
-// Live counts for the Discord card and nav CTA, from Discord's public invite endpoint. They are
+// Live counts for the Discord band and member chips, from Discord's public invite endpoint. They are
 // requested from env alone, on a timer, so nothing a client sends can shape or trigger it.
 const DISCORD_API_URL = (process.env.DISCORD_API_URL ?? '').trim() || 'https://discord.com/api/v10';
 const DISCORD_REFRESH_MS = 10 * 60_000;
