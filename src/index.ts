@@ -109,6 +109,8 @@ const profileLinks = [discordLink, steamLink, twitchLink, githubLink].filter(Boo
 // Resource-card destinations (Player Statistics / Ban List).
 const statsLink = (process.env.STATS_LINK ?? '').trim();
 const bansLink = (process.env.BANS_LINK ?? '').trim();
+const statsDescription = (process.env.STATS_DESCRIPTION ?? '').trim();
+const bansDescription = (process.env.BANS_DESCRIPTION ?? '').trim();
 
 // Canonical site origin, injected raw into sitemap.xml/robots.txt and composed as
 // `{{siteUrl}}/...` in the templates. No default: a wrong origin hands this site's pages to another.
@@ -284,6 +286,8 @@ const brandingTokens = new Map<string, string>([
     ['githubLink', escapeHtml(githubLink)],
     ['statsLink', escapeHtml(statsLink)],
     ['bansLink', escapeHtml(bansLink)],
+    ['statsDescription', escapeHtml(statsDescription)],
+    ['bansDescription', escapeHtml(bansDescription)],
     // Section flag only: the Resources section and its nav links need at least one card.
     ['resources', statsLink || bansLink ? 'shown' : ''],
     ['heroTagline', escapeHtml(heroTagline)],

@@ -50,6 +50,7 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `DISCORD_API_URL` | Base URL the member counts are fetched from; only the tests change it | `https://discord.com/api/v10` |
 | `STATS_LINK` | "Player Statistics" resource card destination | *unset* (card hidden; the Resources section too if `BANS_LINK` is also unset) |
 | `BANS_LINK` | "Ban List" resource card destination | *unset* (card hidden) |
+| `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player Statistics" / "Ban List" card title | *unset* (title only) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list | `http://localhost:3000` |
 | `CLIENT_IP_HEADER` | Name of the header your proxy puts the real client IP in; see [Client IP resolution](#client-ip-resolution) | *unset* (TCP peer address) |
 

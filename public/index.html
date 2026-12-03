@@ -255,7 +255,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-600 dark:text-brand-400 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-bar-chart-2"/></svg>
                     </div>
                     <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Player Statistics</h3>
-                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">View detailed player statistics across all servers. Track your performance, compare with others, and see your progress over time.</p>
+                    {{#statsDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{statsDescription}}</p>{{/statsDescription}}
                     <div class="mt-6 flex items-center gap-2 text-brand-600 dark:text-brand-400 font-bold text-sm group-hover:gap-3 transition-all">
                         View Stats
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
@@ -268,7 +268,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-700 dark:text-brand-300 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-shield-alert"/></svg>
                     </div>
                     <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Ban List</h3>
-                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">View the comprehensive ban list. Administrators can also manage bans and enforcement actions from this dashboard.</p>
+                    {{#bansDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{bansDescription}}</p>{{/bansDescription}}
                     <div class="mt-6 flex items-center gap-2 text-brand-700 dark:text-brand-300 font-bold text-sm group-hover:gap-3 transition-all">
                         View Bans
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
