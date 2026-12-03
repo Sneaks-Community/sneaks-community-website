@@ -54,6 +54,11 @@ interface RuleGroupConfig {
     rules: RuleConfig[];
 }
 
+interface JoinHelpConfig {
+    text: string;
+    link?: { label: string; url: string };
+}
+
 interface AppConfig {
     servers: ServerConfig[];
     serversHeading?: string;
@@ -61,6 +66,7 @@ interface AppConfig {
     globalReach?: string;
     modes?: ModeConfig[];
     ruleGroups?: RuleGroupConfig[];
+    joinHelp?: JoinHelpConfig;
 }
 
 // Read and validate configuration; CONFIG_PATH overrides the default location.
@@ -178,6 +184,11 @@ for (const [index, mode] of modes.entries()) {
     if (!isText(mode.description)) failConfig(`modes[${String(index)}].description must be a non-empty string`);
     if (!isIcon(mode.icon)) failConfig(`modes[${String(index)}].icon must name an icon in public/icons/ (without .svg)`);
 }
+const { joinHelp } = config;
+if (joinHelp !== undefined) {
+    if (!isText(joinHelp.text)) failConfig('joinHelp.text must be a non-empty string');
+    if (joinHelp.link !== undefined && (!isText(joinHelp.link.label) || !isText(joinHelp.link.url))) failConfig('joinHelp.link needs a non-empty label and url');
+}
 const ruleGroups = config.ruleGroups ?? [];
 if (!Array.isArray(ruleGroups)) failConfig('"ruleGroups" must be an array');
 for (const [index, group] of ruleGroups.entries()) {
@@ -220,6 +231,11 @@ const ruleCard = (rule: RuleConfig, index: number): string =>
 const ruleGroup = (group: RuleGroupConfig): string => {
     const icon = group.icon ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${group.icon}"/></svg>` : '';
     return `<div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">${icon}${escapeHtml(group.title.trim())}</h3><div class="rules-columns reveal-stagger">${group.rules.map(ruleCard).join('')}</div></div>`;
+};
+
+const joinHelpMarkup = (help: JoinHelpConfig): string => {
+    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap font-bold text-brand-600 dark:text-brand-400 underline underline-offset-2 hover:text-brand-700 dark:hover:text-brand-300">${escapeHtml(help.link.label.trim())}</a>` : '';
+    return `${escapeHtml(help.text.trim())}${link}`;
 };
 
 // Detect a user-supplied logo at startup (user-assets/logo.{svg,webp,png}, in priority order)
@@ -301,6 +317,7 @@ const brandingTokens = new Map<string, string>([
     // Icon names are pattern-checked at startup, so they need no escaping.
     ['modeCards', modes.map(modeCard).join('')],
     ['ruleGroups', ruleGroups.map(ruleGroup).join('')],
+    ['joinHelp', joinHelp ? joinHelpMarkup(joinHelp) : ''],
     ['structuredData', structuredData],
     // Hashes are base64url over fixed filenames, so there is nothing to escape.
     ['themeInitJs', assetUrl('theme-init.js')],

@@ -1,5 +1,12 @@
 {
   "serversHeading": "CS:GO SERVERS",
+  "joinHelp": {
+    "text": "These servers run CS:GO. Install Counter-Strike: Global Offensive, free on Steam, then click a server to join. Or copy an address and type connect followed by the address in the game's console.",
+    "link": {
+      "label": "Get it on Steam",
+      "url": "https://store.steampowered.com/app/4465480/"
+    }
+  },
   "aboutHeading": "OVER A DECADE OF GAMING.",
   "globalReach": "Servers in the US with an international community, serving nearly 2 million unique players from over 200 countries and territories.",
   "modes": [

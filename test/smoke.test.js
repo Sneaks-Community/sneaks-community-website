@@ -14,6 +14,7 @@ const COMMUNITY_NAME = 'Smoke Test Community';
 // Loopback with nothing listening: no DNS, no live server. Costs GameDig's ~4s give-up time.
 const TEST_CONFIG = {
     serversHeading: 'Smoke & Servers',
+    joinHelp: { text: 'Install <the game>', link: { label: 'Get it', url: 'https://example.com/?a=1&b=2' } },
     modes: [{ icon: 'waves', title: 'Surf & Turf', description: 'Fast <b>maps</b>' }],
     ruleGroups: [
         { icon: 'shield', title: 'Be <i>nice</i>', rules: [{ title: 'One', description: 'First & foremost' }, { title: 'Two', description: 'Second' }] },
@@ -363,9 +364,10 @@ test('the server refuses to start without COMMUNITY_NAME', async () => {
     assert.match(log, /COMMUNITY_NAME is required/);
 });
 
-test('the servers heading and game-mode cards come from config.json', async () => {
+test('the servers heading, join help and game-mode cards come from config.json', async () => {
     const body = await (await fetch(`${base}/`)).text();
     assert.match(body, />Smoke &amp; Servers<\/h2>/);
+    assert.ok(body.includes('Install &lt;the game&gt; <a href="https://example.com/?a=1&amp;b=2"'), 'join help missing or unescaped');
     assert.ok(body.includes('Surf &amp; Turf') && body.includes('Fast &lt;b&gt;maps&lt;/b&gt;'), 'mode card missing or unescaped');
     assert.equal(body.includes('<b>maps</b>'), false, 'mode text was injected as raw HTML');
     assert.ok(body.includes('/icons.svg#icon-waves'), 'mode icon missing');

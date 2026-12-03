@@ -99,6 +99,10 @@ Example `config/config.json`:
 ```json
 {
   "serversHeading": "CS:GO SERVERS",
+  "joinHelp": {
+    "text": "These servers run CS:GO. Install it free on Steam, then click a server to join.",
+    "link": { "label": "Get it on Steam", "url": "https://store.steampowered.com/app/4465480/" }
+  },
   "aboutHeading": "OVER A DECADE OF GAMING.",
   "globalReach": "Servers in the US with an international community.",
   "modes": [
@@ -130,6 +134,7 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 | Key | Fills | When absent |
 | --- | --- | --- |
 | `serversHeading` | The heading above the server cards | `SERVERS` |
+| `joinHelp` | A line under the servers heading on how to join: `text`, plus an optional `link` with a `label` and `url` shown after it | Omitted |
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
 | `modes` | One card per game mode under the servers; `icon` names a file in `public/icons/` without `.svg` | Mode cards hidden |
