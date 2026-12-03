@@ -42,7 +42,7 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `SITE_URL` | Canonical site origin (no trailing slash); fills canonical/OpenGraph/Twitter URLs, the absolute `og:image`, and `robots.txt` / `sitemap.xml` | *required* (the app won't start without it) |
 | `META_DESCRIPTION` | SEO meta description (also OpenGraph/Twitter description and the structured data `description`) | *unset* (tags omitted) |
 | `HERO_TAGLINE` | Hero subtitle line | *unset* (omitted) |
-| `ABOUT_PARAGRAPH_1` / `ABOUT_PARAGRAPH_2` | The two "Our History" paragraphs | *unset* (omitted) |
+| `ABOUT_PARAGRAPH_1` / `ABOUT_PARAGRAPH_2` | The first two paragraphs of the About section | *unset* (omitted; the whole section too if `globalReach` is also unset) |
 | `STEAM_LINK` | Steam group/community link | *unset* (hidden) |
 | `TWITCH_LINK` | Twitch channel link | *unset* (hidden) |
 | `GITHUB_LINK` | GitHub organization/repo link | *unset* (hidden) |
@@ -98,6 +98,7 @@ Example `config/config.json`:
 ```json
 {
   "serversHeading": "CS:GO SERVERS",
+  "aboutHeading": "OVER A DECADE OF GAMING.",
   "globalReach": "Servers in the US with an international community.",
   "modes": [
     { "icon": "waves", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
@@ -119,7 +120,8 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 | Key | Fills | When absent |
 | --- | --- | --- |
 | `serversHeading` | The heading above the server cards | `SERVERS` |
-| `globalReach` | The text of the "Global Reach" card in the About section | Card hidden |
+| `aboutHeading` | The heading of the About section | `ABOUT` |
+| `globalReach` | The last paragraph of the About section | Omitted |
 | `modes` | One card per game mode under the servers; `icon` names a file in `public/icons/` without `.svg` | Mode cards hidden |
 
 `config/config.json.example` has the full set used on snksrv.com.

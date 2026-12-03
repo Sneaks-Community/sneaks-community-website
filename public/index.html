@@ -54,7 +54,7 @@
                 <div class="hidden lg:block select-none">
                     <div class="ml-10 flex items-baseline gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
                         <a href="#home" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-                        <a href="#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>
+                        {{#about}}<a href="#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
                         <a href="#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
                         <a href="#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
                         {{#resources}}<a href="#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
@@ -88,7 +88,7 @@
     <div id="mobileMenu" inert class="fixed inset-0 z-40 bg-surface-100/95 dark:bg-surface-950/95 backdrop-blur-xl flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="flex flex-col items-center gap-8 text-xl font-bold tracking-tight font-display">
             <a href="#home" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-            <a href="#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>
+            {{#about}}<a href="#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
             <a href="#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
             <a href="#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
             {{#resources}}<a href="#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
@@ -133,51 +133,29 @@
         </div>
     </header>
 
-    <!-- About Section -->
+    {{#about}}<!-- About Section -->
     <section id="about" class="py-24 seam-top seam-bottom bg-surface-200 dark:bg-surface-900 ambient transition-colors duration-300">
         <div class="bg-grid-soft"></div>
         <div class="glow glow--about"></div>
         <div class="grain"></div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid md:grid-cols-2 gap-16 items-center">
-                <div id="about-text" class="space-y-4 reveal reveal--left">
-                    <div>
-                        <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">OVER A DECADE OF GAMING.</h2>
-                    </div>
+            <div id="about-text" class="grid md:grid-cols-2 gap-6 md:gap-16 reveal reveal--left">
+                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">{{aboutHeading}}</h2>
+                <div class="space-y-4">
                     {{#aboutParagraph1}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
                         {{aboutParagraph1}}
                     </p>{{/aboutParagraph1}}
                     {{#aboutParagraph2}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
                         {{aboutParagraph2}}
                     </p>{{/aboutParagraph2}}
-                </div>
-                <div id="about-features" class="grid sm:grid-cols-2 gap-6 reveal-stagger">
-                    <div class="surface-card card-hover p-6 rounded-2xl">
-                        <div class="icon-chip w-12 h-12 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-4">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-unlock"/></svg>
-                        </div>
-                        <h3 class="font-display text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Zero Friction</h3>
-                        <p class="text-slate-600 dark:text-slate-400 text-sm">No applications or vetting processes. Jump directly into the action.</p>
-                    </div>
-                    <div class="surface-card card-hover p-6 rounded-2xl">
-                        <div class="icon-chip w-12 h-12 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-4">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-clock"/></svg>
-                        </div>
-                        <h3 class="font-display text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Longevity</h3>
-                        <p class="text-slate-600 dark:text-slate-400 text-sm">Over 10 years of continuous operation, we are dedicated to gaming.</p>
-                    </div>
-                    {{#globalReach}}<div class="surface-card card-hover p-6 rounded-2xl sm:col-span-2">
-                        <div class="icon-chip w-12 h-12 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-4">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-globe-2"/></svg>
-                        </div>
-                        <h3 class="font-display text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Global Reach</h3>
-                        <p class="text-slate-600 dark:text-slate-400 text-sm">{{globalReach}}</p>
-                    </div>{{/globalReach}}
+                    {{#globalReach}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {{globalReach}}
+                    </p>{{/globalReach}}
                 </div>
             </div>
         </div>
-    </section>
+    </section>{{/about}}
 
     <!-- Servers Section -->
     <section id="servers" class="py-24 ambient transition-colors duration-300">

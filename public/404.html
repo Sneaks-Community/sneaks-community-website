@@ -33,10 +33,10 @@
                 <div class="hidden lg:block select-none">
                     <div class="ml-10 flex items-baseline gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
                         <a href="/#home" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-                        <a href="/#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>
+                        {{#about}}<a href="/#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
                         <a href="/#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
                         <a href="/#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-                        <a href="/#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>
+                        {{#resources}}<a href="/#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
                         <a href="/#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
                     </div>
                 </div>
@@ -65,10 +65,10 @@
     <div id="mobileMenu" inert class="fixed inset-0 z-40 bg-surface-100/95 dark:bg-surface-950/95 backdrop-blur-xl flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="flex flex-col items-center gap-8 text-xl font-bold tracking-tight">
             <a href="/#home" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-            <a href="/#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>
+            {{#about}}<a href="/#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
             <a href="/#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
             <a href="/#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-            <a href="/#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>
+            {{#resources}}<a href="/#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
             <a href="/#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>
             <a href="/#community" class="mobile-link mt-4 px-8 py-3 bg-brand-600 text-white rounded-lg btn-glow flex items-center gap-2">
                 <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD

@@ -46,6 +46,7 @@ interface ModeConfig {
 interface AppConfig {
     servers: ServerConfig[];
     serversHeading?: string;
+    aboutHeading?: string;
     globalReach?: string;
     modes?: ModeConfig[];
 }
@@ -148,8 +149,10 @@ const failConfig = (reason: string): never => {
 };
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 if (config.serversHeading !== undefined && !isText(config.serversHeading)) failConfig('"serversHeading" must be a non-empty string');
+if (config.aboutHeading !== undefined && !isText(config.aboutHeading)) failConfig('"aboutHeading" must be a non-empty string');
 if (config.globalReach !== undefined && !isText(config.globalReach)) failConfig('"globalReach" must be a non-empty string');
 const serversHeading = config.serversHeading?.trim() ?? 'SERVERS';
+const aboutHeading = config.aboutHeading?.trim() ?? 'ABOUT';
 const globalReach = config.globalReach?.trim() ?? '';
 const modes = config.modes ?? [];
 if (!Array.isArray(modes)) failConfig('"modes" must be an array');
@@ -255,7 +258,10 @@ const brandingTokens = new Map<string, string>([
     ['aboutParagraph1', escapeHtml(aboutParagraph1)],
     ['aboutParagraph2', escapeHtml(aboutParagraph2)],
     ['serversHeading', escapeHtml(serversHeading)],
+    ['aboutHeading', escapeHtml(aboutHeading)],
     ['globalReach', escapeHtml(globalReach)],
+    // Section flag only: a heading with no copy under it is left out, nav links included.
+    ['about', aboutParagraph1 || aboutParagraph2 || globalReach ? 'shown' : ''],
     // The icon name is pattern-checked at startup, so it needs no escaping.
     ['modeCards', modes.map(modeCard).join('')],
     ['structuredData', structuredData],

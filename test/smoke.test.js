@@ -281,6 +281,11 @@ test('unset copy is left out and the title falls back to the community name', as
     // #copy-status is a live region and starts empty on purpose.
     assert.equal(/<p(?![^>]*\bid=)[^>]*>\s*<\/p>/.test(body), false, 'unset copy left an empty paragraph');
     assert.equal(/sneak|snksrv/i.test(body), false, 'the page still carries Sneak\'s Community defaults');
+    // No ABOUT_PARAGRAPH_* and no globalReach: a bare heading would be all that's left.
+    assert.equal(body.includes('id="about"'), false, 'About should be left out without any copy');
+    assert.equal(body.includes('href="#about"'), false, 'the nav links to an About section that was left out');
+    const notFound = await (await fetch(`${base}/nope`, { headers: { Accept: 'text/html' } })).text();
+    assert.equal(notFound.includes('href="/#about"'), false, 'the 404 nav links to an About section that was left out');
 });
 
 test('unset links are left out of the page and the structured data', async () => {
@@ -297,6 +302,7 @@ test('unset links are left out of the page and the structured data', async () =>
     const notFound = await (await fetch(`${base}/nope`, { headers: { Accept: 'text/html' } })).text();
     assert.ok(notFound.includes('id="link-steam-footer"'), '404 page lost a set link');
     assert.equal(notFound.includes('id="link-twitch-footer"'), false, '404 page kept an unset link');
+    assert.equal(notFound.includes('href="/#resources"'), false, 'the 404 nav links to a section that was left out');
 });
 
 test('server names and addresses are in the HTML before any script runs', async () => {
@@ -360,7 +366,6 @@ test('the servers heading and game-mode cards come from config.json', async () =
     assert.equal(body.includes('<b>maps</b>'), false, 'mode text was injected as raw HTML');
     assert.ok(body.includes('/icons.svg#icon-waves'), 'mode icon missing');
     assert.equal(body.includes('KZ Climb'), false, 'a built-in mode card is still in the page');
-    assert.equal(body.includes('Global Reach'), false, 'the Global Reach card should be left out without globalReach');
     assert.equal(body.includes('CS:GO'), false, 'the page still names a game nobody configured');
 });
 
