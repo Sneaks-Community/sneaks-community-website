@@ -582,6 +582,9 @@ button:focus-visible {
     padding-bottom: 40px;
 }
 
+/* Without a mode index there is nothing to push to the bottom of the screen. */
+.hero:not(:has(.mode-index)) { min-height: 0; }
+
 .hero-title { max-width: 10ch; font-size: clamp(48px, 8.4vw, 124px); line-height: 0.9; overflow-wrap: anywhere; }
 .tag { margin-top: 26px; font-size: 20px; line-height: 1.55; color: var(--soft); max-width: 44ch; }
 .actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; }
