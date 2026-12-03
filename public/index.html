@@ -33,6 +33,7 @@
     <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Compiled from src/input.css (Tailwind + src/custom.css) -->
     <link rel="stylesheet" href="{{tailwindCss}}">
+    {{heroPreload}}
 </head>
 <body class="bg-page text-text font-sans antialiased">
 
@@ -84,23 +85,24 @@
 
     <main>
     <!-- Hero Section -->
-    <header id="home" class="relative pt-32 pb-20 lg:pt-40 lg:pb-32 overflow-hidden flex flex-col justify-center min-h-svh">
-        <div id="hero-content" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
-            <h1 id="hero-title" class="font-display text-[clamp(2.5rem,12vw,4.5rem)] md:text-8xl font-bold leading-[0.95] tracking-tight text-slate-900 dark:text-white mb-6 w-full min-w-0 wrap-anywhere">
-                Welcome to<br>
-                <span class="text-brand-600 dark:text-brand-400">{{communityName}}</span>
-            </h1>
-            {{#heroTagline}}<p class="mt-4 max-w-lg text-lg text-slate-600 dark:text-slate-400 mx-auto mb-10 leading-relaxed">
-                {{heroTagline}}
-            </p>{{/heroTagline}}
-            <div class="flex flex-col sm:flex-row justify-center gap-4">
-                <a href="#servers" class="px-8 py-3 bg-white dark:bg-brand-500/15 hover:bg-brand-50 dark:hover:bg-brand-500/25 border border-brand-500 dark:border-brand-400/70 text-brand-700 dark:text-white font-bold rounded-lg transition-all flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> VIEW SERVERS
-                </a>
-                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="px-8 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg transition-all flex items-center justify-center gap-2">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                </a>{{/discordLink}}
+    <header id="home" class="hero-shell">
+        {{heroArt}}
+        <div class="wrap hero">
+            <div>
+                <h1 class="display hero-title">{{communityName}}</h1>
+                <div class="hero-rest">
+                    {{#heroTagline}}<p class="tag">{{heroTagline}}</p>{{/heroTagline}}
+                    <div class="actions">
+                        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+                        </a>{{/discordLink}}
+                        <a href="#servers" class="btn btn-secondary">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>Browse the servers
+                        </a>
+                    </div>
+                </div>
             </div>
+            {{heroIndex}}
         </div>
     </header>
 

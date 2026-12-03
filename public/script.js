@@ -97,6 +97,17 @@ function updateRow(row, server) {
     row.querySelector('.row-connect').hidden = state === 'offline';
 }
 
+// Up to three distinct current maps per featured mode, from its online rows.
+function fillHeroMaps() {
+    document.querySelectorAll('[data-mode-maps]').forEach((slot) => {
+        const maps = new Set();
+        document.querySelectorAll(`.server-row[data-mode="${CSS.escape(slot.dataset.modeMaps)}"][data-state="online"] .row-map`).forEach((map) => {
+            if (map.textContent && maps.size < 3) { maps.add(map.textContent); }
+        });
+        slot.replaceChildren(...[...maps].map((map) => Object.assign(document.createElement('span'), { textContent: map })));
+    });
+}
+
 // The status API itself is unreachable, so each server could be up or down.
 function markUnknown() {
     document.querySelectorAll('.server-row').forEach((row) => {
@@ -145,6 +156,7 @@ async function fetchServerStatus() {
             const row = document.querySelector(`.server-row[data-id="${CSS.escape(`${server.id}`)}"]`);
             if (row) { updateRow(row, server); }
         }
+        fillHeroMaps();
         document.getElementById('status-notice')?.remove();
         document.getElementById('servers').classList.add('rows-ready');
     } catch (e) {

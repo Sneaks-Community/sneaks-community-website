@@ -661,3 +661,118 @@ a.bg-brand-600 .icon-discord {
     .copy-ip { width: 44px; height: 44px; }
     .label { border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* Hero */
+.hero-shell { position: relative; overflow: hidden; }
+
+.hero {
+    position: relative;
+    z-index: 1;
+    min-height: calc(100svh - 64px - 84px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 56px;
+    padding-top: clamp(40px, 9vh, 96px);
+    padding-bottom: 40px;
+}
+
+.hero-title { max-width: 10ch; font-size: clamp(48px, 8.4vw, 124px); line-height: 0.9; overflow-wrap: anywhere; }
+.tag { margin-top: 26px; font-size: 20px; line-height: 1.55; color: var(--soft); max-width: 44ch; }
+.actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; }
+
+.hero-art { display: none; }
+
+@media (min-width: 901px) {
+    .hero-art {
+        display: block;
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 58%;
+        background-size: cover;
+        background-position: center;
+    }
+
+    .hero-art--svg { background-image: url("/hero.svg"); }
+    .hero-art--webp { background-image: url("/hero-1600.webp"); }
+    .hero-art--webp.hero-art--2x { background-image: image-set(url("/hero-1600.webp") 1x, url("/hero-2560.webp") 2x); }
+
+    .hero-art::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(90deg, var(--page) 0%, rgb(var(--page-rgb) / 0.55) 30%, rgb(var(--page-rgb) / 0.1) 70%),
+            linear-gradient(0deg, var(--page) 4%, rgb(var(--page-rgb) / 0) 40%),
+            linear-gradient(180deg, var(--page) 0%, rgb(var(--page-rgb) / 0) 18%);
+    }
+
+    /* A wash over a dark image on a pale page reads as smoke, so fade the image itself along an arc. */
+    :root:not(.dark) .hero-art {
+        mask-image: radial-gradient(ellipse 120% 105% at 100% 0%, #000 40%, transparent 82%);
+    }
+
+    :root:not(.dark) .hero-art::after { display: none; }
+}
+
+.mode-index {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0 32px;
+}
+
+.mode-index > * { border-top: 1px solid var(--line); padding-top: 16px; }
+.mode-index > a:nth-child(even) .mode-word { color: var(--accent); }
+
+/* Three lines reserved, so maps arriving never move anything. */
+.maps {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: calc(3 * 1.4em + 8px);
+    font-size: 15px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--link);
+}
+
+.maps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.also { font-size: 15px; line-height: 1.6; color: var(--muted); }
+.also b { display: block; color: var(--text); font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Transform only on the h1: it is the likely LCP element. */
+    .hero-title { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .hero-rest { animation: rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
+}
+
+@keyframes rise {
+    from { transform: translateY(24px); }
+}
+
+@keyframes rise-in {
+    from { opacity: 0; transform: translateY(16px); }
+}
+
+@media (max-width: 900px) {
+    .hero { min-height: 0; gap: 40px; padding-top: 48px; }
+    .tag { font-size: 18px; }
+    .mode-index { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+    .mode-index > * { padding: 14px 0; }
+
+    /* One line on phones, clipped rather than wrapped. */
+    .maps {
+        flex-direction: row;
+        gap: 16px;
+        min-height: 1.4em;
+        max-height: 1.4em;
+        overflow: hidden;
+        mask-image: linear-gradient(to right, #000 85%, transparent);
+    }
+
+    .maps span { flex: none; }
+}

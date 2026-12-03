@@ -52,6 +52,7 @@ const PLAIN_CONFIG = {
 
 // The featured mode's image. Written for the run only, never over an operator's file.
 const featuredImage = path.join(root, 'user-assets', 'modes', 'smoke-featured.svg');
+const heroImage = path.join(root, 'user-assets', 'hero.svg');
 const createdPaths = [];
 const writeIfAbsent = (file, content) => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
@@ -133,7 +134,9 @@ const serve = async (env, config) => {
 
 before(async () => {
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'snksrv-smoke-'));
-    writeIfAbsent(featuredImage, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 5"><rect width="8" height="5"/></svg>');
+    const testSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 5"><rect width="8" height="5"/></svg>';
+    writeIfAbsent(featuredImage, testSvg);
+    writeIfAbsent(heroImage, testSvg);
 
     await new Promise((resolve) => { discordStub.listen(0, '127.0.0.1', resolve); });
     const discordApiUrl = `http://127.0.0.1:${String(discordStub.address().port)}`;
@@ -407,6 +410,19 @@ test('servers are grouped by featured mode', async () => {
     assert.ok(more.includes('>More modes</h3>') && more.includes('<p>Retakes</p>'), 'More modes lacks its label or mode list');
     assert.ok(more.includes('data-id="smoke_unnamed"') && more.includes('data-id="smoke_numeric"'), 'the other servers are not in More modes');
     assert.equal(servers.includes('id="mode-smoke-plain"'), false, 'a mode without an image got its own group');
+});
+
+test('the hero leads with the community name', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    const headings = [...body.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1].trim());
+    assert.deepEqual(headings, [COMMUNITY_NAME], 'the page needs exactly one h1, the community name');
+    assert.equal(body.includes('Welcome to'), false);
+    assert.ok(body.includes('data-mode-maps="smoke-featured"'), 'the featured mode is not in the hero index');
+    assert.ok(body.includes('Also running<b>Retakes</b>'), 'the hero does not name the other modes');
+    assert.ok(body.includes('hero-art--svg'), 'the hero image is missing');
+    assert.match(body, /<link rel="preload" as="image" href="\/hero\.svg" media="\(min-width: 901px\)"/, 'the hero preload must be desktop-only');
+    const plainBody = await (await fetch(`${plainBase}/`)).text();
+    assert.equal(plainBody.includes('class="mode-index"'), false, 'a hero index with no featured modes');
 });
 
 test('without mode images the servers form one plain list', async () => {

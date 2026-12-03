@@ -13,7 +13,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
 import { logger } from './logger.js';
-import { escapeHtml, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
+import { escapeHtml, heroIndex, type ImageSet, type PageMode, type PageServer, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -277,6 +277,19 @@ const heroImage = ((): 'svg' | 'webp' | 'webp2x' | null => {
 })();
 if (heroImage) logger.info({ heroImage }, 'Hero image detected in user-assets');
 
+// A CSS background inside a desktop media query, so phones never request it.
+const heroArtMarkup = (): string => {
+    if (!heroImage) return '';
+    const kind = heroImage === 'svg' ? 'hero-art--svg' : `hero-art--webp${heroImage === 'webp2x' ? ' hero-art--2x' : ''}`;
+    return `<div class="hero-art ${kind}" aria-hidden="true"></div>`;
+};
+const heroPreloadMarkup = (): string => {
+    if (!heroImage) return '';
+    if (heroImage === 'svg') return '<link rel="preload" as="image" href="/hero.svg" media="(min-width: 901px)" fetchpriority="high">';
+    const srcset = heroImage === 'webp2x' ? ' imagesrcset="/hero-1600.webp 1x, /hero-2560.webp 2x"' : '';
+    return `<link rel="preload" as="image" href="/hero-1600.webp"${srcset} media="(min-width: 901px)" fetchpriority="high">`;
+};
+
 // JSON-LD structured data (Organization + WebSite) serialized from branding values and
 // injected raw via {{structuredData}} because renderBranding() HTML-escapes quotes.
 // JSON.stringify ensures valid JSON, while '<' is escaped to prevent </script> breakout.
@@ -352,6 +365,9 @@ const brandingTokens = new Map<string, string>([
     ['scriptJs', assetUrl('script.js')],
     // Every name and address is in the page for crawlers and for when /api/status is down.
     ['serverGroups', serverGroups(pageModes, pageServers)],
+    ['heroIndex', heroIndex(pageModes, pageServers)],
+    ['heroArt', heroArtMarkup()],
+    ['heroPreload', heroPreloadMarkup()],
     // Logo tokens are trusted HTML markup (not user text), so they are injected raw. logoPath is
     // one of three fixed internal filenames, so there is nothing to escape.
     ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500'],

@@ -67,3 +67,14 @@ export const serverGroups = (modes: readonly PageMode[], servers: readonly PageS
     }
     return groups.join('');
 };
+
+// Featured modes in large type, each with the maps its servers are on (filled by script.js).
+export const heroIndex = (modes: readonly PageMode[], servers: readonly PageServer[]): string => {
+    const featured = featuredModes(modes, servers);
+    if (featured.length === 0) return '';
+    const words = featured.map((mode) =>
+        `<a href="#mode-${mode.id}"><span class="mode-word display">${escapeHtml(mode.title)}</span><span class="maps" data-mode-maps="${mode.id}"></span></a>`);
+    const others = listTitles(otherModeTitles(modes, servers));
+    const also = others ? `<p class="also">Also running<b>${escapeHtml(others)}</b></p>` : '';
+    return `<nav class="mode-index" aria-label="Game modes">${words.join('')}${also}</nav>`;
+};
