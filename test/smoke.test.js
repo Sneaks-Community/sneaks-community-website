@@ -461,6 +461,17 @@ test('the More modes heading and line come from config.json when set', async () 
     }
 });
 
+test('resource cards name the site they open', async () => {
+    const custom = await serve({ ...childEnv, STATS_LINK: 'https://www.stats.example.com/player?id=1', BANS_LINK: '/bans' }, TEST_CONFIG);
+    try {
+        const body = await (await fetch(`${custom.base}/`)).text();
+        assert.match(body, /id="resource-stats-card"[^]*?<span class="res-host">stats\.example\.com<\/span>/);
+        assert.match(body, /id="resource-bans-card"[^]*?<span class="res-host"><\/span>/, 'a relative link has no host to show');
+    } finally {
+        await custom.stop();
+    }
+});
+
 test('the server refuses to start on an empty More modes heading', async () => {
     const { code, log } = await startupWith('bad-more-modes', { moreModes: { title: ' ' } });
     assert.equal(code, 1);

@@ -112,6 +112,14 @@ const statsLink = (process.env.STATS_LINK ?? '').trim();
 const bansLink = (process.env.BANS_LINK ?? '').trim();
 const statsDescription = (process.env.STATS_DESCRIPTION ?? '').trim();
 const bansDescription = (process.env.BANS_DESCRIPTION ?? '').trim();
+// Shown on the resource cards; a link that is not an absolute URL shows none.
+const linkHost = (link: string): string => {
+    try {
+        return new URL(link).host.replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+};
 
 // Canonical site origin, injected raw into sitemap.xml/robots.txt and composed as
 // `{{siteUrl}}/...` in the templates. No default: a wrong origin hands this site's pages to another.
@@ -308,6 +316,8 @@ const brandingTokens = new Map<string, string>([
     ['statsLink', escapeHtml(statsLink)],
     ['bansLink', escapeHtml(bansLink)],
     ['statsDescription', escapeHtml(statsDescription)],
+    ['statsHost', escapeHtml(linkHost(statsLink))],
+    ['bansHost', escapeHtml(linkHost(bansLink))],
     ['bansDescription', escapeHtml(bansDescription)],
     // Section flag only: the Resources section and its nav links need at least one link.
     ['resources', statsLink || bansLink ? 'shown' : ''],

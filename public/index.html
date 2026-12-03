@@ -145,8 +145,8 @@
     {{#resources}}<section id="resources" class="wrap section">
         <h2 class="sr-only">Resources</h2>
         <div class="res">
-            {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" id="resource-stats-card"><h3>Player statistics</h3>{{#statsDescription}}<p>{{statsDescription}}</p>{{/statsDescription}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-right"/></svg></a>{{/statsLink}}
-            {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" id="resource-bans-card"><h3>Ban list</h3>{{#bansDescription}}<p>{{bansDescription}}</p>{{/bansDescription}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-right"/></svg></a>{{/bansLink}}
+            {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" id="resource-stats-card"><span class="res-body"><h3>Player statistics</h3>{{#statsDescription}}<p>{{statsDescription}}</p>{{/statsDescription}}</span><span class="res-foot"><span class="res-host">{{statsHost}}</span><span class="res-open" aria-hidden="true">Open<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><use href="/icons.svg#icon-arrow-up-right"/></svg></span></span></a>{{/statsLink}}
+            {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" id="resource-bans-card"><span class="res-body"><h3>Ban list</h3>{{#bansDescription}}<p>{{bansDescription}}</p>{{/bansDescription}}</span><span class="res-foot"><span class="res-host">{{bansHost}}</span><span class="res-open" aria-hidden="true">Open<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><use href="/icons.svg#icon-arrow-up-right"/></svg></span></span></a>{{/bansLink}}
         </div>
     </section>{{/resources}}
 
