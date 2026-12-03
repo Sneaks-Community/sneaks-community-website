@@ -160,9 +160,9 @@ async function fetchServerStatus({ background = false } = {}) {
                 <div class="flex justify-between items-start gap-2 mb-2">
                     <div class="min-w-0 break-words">
                         <h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${serverName}</h3>
-                        <p class="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 mt-0.5">
+                        <p class="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                             ${serverIp}
-                            <button type="button" class="copy-ip relative z-10 p-1 -m-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors" aria-label="Copy server address">
+                            <button type="button" class="copy-ip relative z-10 p-1 -m-1 rounded text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors" aria-label="Copy server address">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3 h-3"><use href="/icons.svg#icon-copy"/></svg>
                             </button>
                         </p>
@@ -177,7 +177,7 @@ async function fetchServerStatus({ background = false } = {}) {
                     <div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden relative">
                         <div class="absolute top-0 left-0 h-full rounded-full ${state.bar} transition-all duration-1000 server-bar" data-bar-width="${Math.ceil(playerPercentage / 10) * 10}"></div>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right whitespace-nowrap">${serverMap}</span>
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">${serverMap}</span>
                 </div>
             `;
 

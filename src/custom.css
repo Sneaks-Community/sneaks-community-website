@@ -196,8 +196,8 @@ button:focus-visible {
 }
 
 /* Discord icons on the brand CTA should always be white */
-.icon-discord.bg-brand-500,
-a.bg-brand-500 .icon-discord {
+.icon-discord.bg-brand-600,
+a.bg-brand-600 .icon-discord {
     color: #FFFFFF;
 }
 
