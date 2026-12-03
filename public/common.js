@@ -24,6 +24,13 @@ function initTheme() {
                 applyTheme(newTheme);
             };
 
+            // Marks the icon box; CSS spins the icon inside it.
+            const icon = button.classList.contains('icon-btn') ? button : button.querySelector('.icon-btn');
+            icon.classList.remove('is-spinning');
+            void icon.offsetWidth;
+            icon.classList.add('is-spinning');
+            icon.addEventListener('animationend', () => { icon.classList.remove('is-spinning'); }, { once: true });
+
             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (reduceMotion || !document.startViewTransition) {
                 commit();

@@ -43,7 +43,10 @@ export const serverRow = (server: PageServer, heading: 'h3' | 'h4' = 'h4'): stri
 const rows = (servers: readonly PageServer[], heading?: 'h3' | 'h4'): string =>
     `<div class="rows">${servers.map((server) => serverRow(server, heading)).join('')}</div>`;
 
-export const serverGroups = (modes: readonly PageMode[], servers: readonly PageServer[]): string => {
+export interface MoreModes { title?: string; description?: string }
+
+// `more` overrides the More modes heading and the generated list of other modes under it.
+export const serverGroups = (modes: readonly PageMode[], servers: readonly PageServer[], more: MoreModes = {}): string => {
     const featured = featuredModes(modes, servers);
     if (featured.length === 0) return `<div class="group group--plain">${rows(servers, 'h3')}</div>`;
 
@@ -61,9 +64,9 @@ export const serverGroups = (modes: readonly PageMode[], servers: readonly PageS
     const featuredIds = new Set(featured.map((mode) => mode.id));
     const rest = servers.filter((server) => server.mode === null || !featuredIds.has(server.mode));
     if (rest.length > 0) {
-        const others = listTitles(otherModeTitles(modes, servers));
-        groups.push('<div class="group group--more"><div class="label"><h3 class="mode-word display">More modes</h3>'
-            + `${others ? `<p>${escapeHtml(others)}</p>` : ''}</div>${rows(rest)}</div>`);
+        const line = more.description ?? listTitles(otherModeTitles(modes, servers));
+        groups.push(`<div class="group group--more" id="more-modes"><div class="label"><h3 class="mode-word display">${escapeHtml(more.title ?? 'More modes')}</h3>`
+            + `${line ? `<p>${escapeHtml(line)}</p>` : ''}</div>${rows(rest)}</div>`);
     }
     return groups.join('');
 };
@@ -75,7 +78,7 @@ export const heroIndex = (modes: readonly PageMode[], servers: readonly PageServ
     const words = featured.map((mode) =>
         `<a href="#mode-${mode.id}"><span class="mode-word display">${escapeHtml(mode.title)}</span><span class="maps" data-mode-maps="${mode.id}"></span></a>`);
     const others = listTitles(otherModeTitles(modes, servers));
-    const also = others ? `<p class="also">Also running<b>${escapeHtml(others)}</b></p>` : '';
+    const also = others ? `<a class="also" href="#more-modes">Also running<b>${escapeHtml(others)}</b></a>` : '';
     return `<nav class="mode-index" aria-label="Game modes">${words.join('')}${also}</nav>`;
 };
 

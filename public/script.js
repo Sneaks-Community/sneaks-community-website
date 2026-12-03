@@ -34,6 +34,7 @@ let lastFailed = false;
 let onlineCount = 0;
 // Servers the API has heard back from; until one has, the line keeps saying Checking.
 let resolvedCount = 0;
+let ageTimer;
 
 // The age is aria-hidden so a screen reader hears the count change, not a new minute every cycle.
 function updateStatusLine() {
@@ -52,7 +53,7 @@ function updateStatusLine() {
     if (label.textContent !== text) { label.textContent = text; }
     let ageText = '';
     if (lastSuccess > 0 && resolvedCount > 0) {
-        ageText = age < 90_000 ? ' · updated just now' : ` · updated ${String(Math.floor(age / 60_000))}m ago`;
+        ageText = age < 60_000 ? ` · updated ${String(Math.floor(age / 1000))}s ago` : ` · updated ${String(Math.floor(age / 60_000))}m ago`;
     }
     line.querySelector('.status-age').textContent = ageText;
     line.querySelector('.status-dot').classList.toggle('status-dot--stale', stale || onlineCount === 0);
@@ -94,7 +95,7 @@ function updateRow(row, server) {
     if (state === 'offline') {
         label = 'Offline';
     } else if (state === 'online') {
-        label = players > 0 ? `${String(players)} / ${String(Number(server.maxplayers) || '?')}` : 'Empty';
+        label = `${String(players)} / ${String(Number(server.maxplayers) || '?')}`;
     }
     row.querySelector('.row-players').textContent = label;
     row.classList.toggle('is-populated', state === 'online' && players > 0);
@@ -163,6 +164,8 @@ async function fetchServerStatus() {
             if (row) { updateRow(row, server); }
         }
         fillHeroMaps();
+        // Counts the age up every second until the next refresh; skipped while the tab is hidden.
+        ageTimer ??= setInterval(() => { if (!document.hidden) { updateStatusLine(); } }, 1000);
         document.getElementById('status-notice')?.remove();
         document.getElementById('servers').classList.add('rows-ready');
     } catch (e) {

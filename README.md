@@ -140,6 +140,7 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
 | `modes` | The game modes. Each has an `id` (lowercase letters, digits and hyphens, unique), a `title` and a `description`. A server joins a mode by naming its `id` in the server's `mode`. Modes with an image (see [Images](#images)) get their own server group. An `icon` key is accepted and ignored | One plain server list |
+| `moreModes` | The group holding servers whose mode has no image: an optional `title` (the heading) and `description` (the line under it) | `More modes`, over a list of those modes' titles |
 | `ruleGroups` | The Rules section: each group has a `title` and a numbered list of `rules`, each with a `title` and `description`. An `icon` from older configs is accepted and ignored | Rules section and its nav links hidden |
 
 `config/config.json.example` has the full set used on snksrv.com.

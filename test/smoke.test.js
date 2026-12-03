@@ -441,11 +441,30 @@ test('the hero leads with the community name', async () => {
     assert.deepEqual(headings, [COMMUNITY_NAME], 'the page needs exactly one h1, the community name');
     assert.equal(body.includes('Welcome to'), false);
     assert.ok(body.includes('data-mode-maps="smoke-featured"'), 'the featured mode is not in the hero index');
-    assert.ok(body.includes('Also running<b>Retakes</b>'), 'the hero does not name the other modes');
+    assert.ok(body.includes('<a class="also" href="#more-modes">Also running<b>Retakes</b></a>'), 'the hero does not link to the other modes');
+    assert.ok(body.includes('class="group group--more" id="more-modes"'), 'the More modes group has no anchor');
     assert.ok(body.includes('hero-art--svg'), 'the hero image is missing');
     assert.match(body, /<link rel="preload" as="image" href="\/hero\.svg" media="\(min-width: 901px\)"/, 'the hero preload must be desktop-only');
     const plainBody = await (await fetch(`${plainBase}/`)).text();
     assert.equal(plainBody.includes('class="mode-index"'), false, 'a hero index with no featured modes');
+});
+
+test('the More modes heading and line come from config.json when set', async () => {
+    const custom = await serve(childEnv, { ...TEST_CONFIG, moreModes: { title: 'Other & more', description: 'Try <these> too' } });
+    try {
+        const more = /class="group group--more"[\s\S]*$/.exec(serversSection(await (await fetch(`${custom.base}/`)).text()))?.[0];
+        assert.ok(more?.includes('>Other &amp; more</h3>'), 'custom More modes heading missing or unescaped');
+        assert.ok(more.includes('<p>Try &lt;these&gt; too</p>'), 'custom More modes line missing or unescaped');
+        assert.equal(more.includes('<p>Retakes</p>'), false, 'the generated list should give way to the custom line');
+    } finally {
+        await custom.stop();
+    }
+});
+
+test('the server refuses to start on an empty More modes heading', async () => {
+    const { code, log } = await startupWith('bad-more-modes', { moreModes: { title: ' ' } });
+    assert.equal(code, 1);
+    assert.match(log, /moreModes\.title/);
 });
 
 test('without mode images the servers form one plain list', async () => {

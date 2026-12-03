@@ -50,6 +50,9 @@
     --color-live-400: #4ade80;
     --color-live-500: #22c55e;
 
+    /* Offline servers. */
+    --color-down-500: #ef4444;
+
 
     /* Self-hosted (see @font-face in src/custom.css) — no external requests. */
     --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";

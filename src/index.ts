@@ -14,7 +14,7 @@ import pinoHttp from 'pino-http';
 
 import { detectHeroImage, detectImage } from './images.js';
 import { logger } from './logger.js';
-import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type PageMode, type PageServer, ruleGroup, type RuleGroupConfig, serverGroups } from './markup.js';
+import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type PageMode, type PageServer, ruleGroup, type MoreModes, type RuleGroupConfig, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -61,6 +61,7 @@ interface AppConfig {
     modes?: ModeConfig[];
     ruleGroups?: RuleGroupConfig[];
     joinHelp?: JoinHelpConfig;
+    moreModes?: MoreModes;
 }
 
 // Read and validate configuration; CONFIG_PATH overrides the default location.
@@ -185,6 +186,11 @@ const { joinHelp } = config;
 if (joinHelp !== undefined) {
     if (!isText(joinHelp.text)) failConfig('joinHelp.text must be a non-empty string');
     if (joinHelp.link !== undefined && (!isText(joinHelp.link.label) || !isText(joinHelp.link.url))) failConfig('joinHelp.link needs a non-empty label and url');
+}
+const moreModes = config.moreModes ?? {};
+for (const key of ['title', 'description'] as const) {
+    // eslint-disable-next-line security/detect-object-injection -- fixed key list
+    if (moreModes[key] !== undefined && !isText(moreModes[key])) failConfig(`moreModes.${key} must be a non-empty string`);
 }
 const ruleGroups = config.ruleGroups ?? [];
 if (!Array.isArray(ruleGroups)) failConfig('"ruleGroups" must be an array');
@@ -324,7 +330,7 @@ const brandingTokens = new Map<string, string>([
     ['commonJs', assetUrl('common.js')],
     ['scriptJs', assetUrl('script.js')],
     // Every name and address is in the page for crawlers and for when /api/status is down.
-    ['serverGroups', serverGroups(pageModes, pageServers)],
+    ['serverGroups', serverGroups(pageModes, pageServers, { title: moreModes.title?.trim(), description: moreModes.description?.trim() })],
     ['heroIndex', heroIndex(pageModes, pageServers)],
     ['heroArt', heroArtMarkup()],
     ['heroPreload', heroPreloadMarkup()],

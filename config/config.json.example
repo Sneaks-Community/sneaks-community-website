@@ -36,6 +36,9 @@
       "description": "Compete in a fast-paced 5v5 site retake scenario!"
     }
   ],
+  "moreModes": {
+    "description": "Face off in 1v1 skill match-ups, retake bomb sites 5v5, or unwind on minigames."
+  },
   "ruleGroups": [
     {
       "title": "Community Rules",
