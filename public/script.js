@@ -92,7 +92,68 @@ const CARD_STATES = {
     online: { card: 'server-card--online', text: 'text-brand-600 dark:text-brand-400', bar: 'bg-gradient-to-r from-live-500 to-live-300', label: '' },
     offline: { card: 'server-card--offline', text: 'text-red-500 dark:text-red-400', bar: 'bg-red-500/50', label: 'OFFLINE' },
     pending: { card: 'animate-pulse', text: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-400/30', label: 'CHECKING' },
+    // The status API itself is unreachable, so this server could be up or down.
+    unknown: { card: '', text: 'text-slate-500 dark:text-slate-400', bar: 'bg-slate-400/30', label: 'UNKNOWN' },
 };
+
+function serverCard(server, background) {
+    // The card holds two controls (connect, copy address), so the steam:// link is a
+    // stretched overlay anchor rather than the card element itself: a <button> nested
+    // inside an <a> is invalid and announces badly.
+    const card = document.createElement('div');
+    const maxPlayers = Number(server.maxplayers) || 0;
+    const currentPlayers = Number(server.players) || 0;
+    let playerPercentage = 0;
+    if (maxPlayers > 0) {
+        playerPercentage = (currentPlayers / maxPlayers) * 100;
+    }
+
+    const serverName = escapeHTML(`${server.name}`);
+    const serverIp = escapeHTML(`${server.host}:${server.port}`);
+    const serverMap = escapeHTML(`${server.map ?? 'N/A'}`);
+
+    const state = CARD_STATES[server.status] ?? CARD_STATES.offline;
+    card.className = `group relative surface-card card-hover p-4 rounded-2xl server-card ${state.card}${background ? '' : ' opacity-0 translate-y-2'}`;
+
+    const onlineCount = server.status === 'online'
+        ? `<span class="player-count" data-target="${currentPlayers}">0</span>/${escapeHTML(server.maxplayers || '?')}`
+        : state.label;
+
+    card.innerHTML = `
+        <a class="connect-link absolute inset-0 z-0 rounded-2xl cursor-pointer"></a>
+        <div class="flex justify-between items-start gap-2 mb-2">
+            <div class="min-w-0 break-words">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${serverName}</h3>
+                <p class="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                    ${serverIp}
+                    <button type="button" class="copy-ip relative z-10 p-1 -m-1 rounded text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors" aria-label="Copy server address">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3 h-3"><use href="/icons.svg#icon-copy"/></svg>
+                    </button>
+                </p>
+            </div>
+            <div class="text-right shrink-0">
+                <span class="text-sm font-bold ${state.text}">
+                    ${onlineCount}
+                </span>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 mt-4">
+            <div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden relative">
+                <div class="absolute top-0 left-0 h-full rounded-full ${state.bar} transition-all duration-1000 server-bar" data-bar-width="${Math.ceil(playerPercentage / 10) * 10}"></div>
+            </div>
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">${serverMap}</span>
+        </div>
+    `;
+
+    // Set from the raw values so a quote in a host or name can't break out of the
+    // attribute (escapeHTML leaves quotes alone).
+    const link = card.querySelector('.connect-link');
+    link.href = `steam://connect/${server.host}:${server.port}`;
+    link.setAttribute('aria-label', `Connect to ${server.name}`);
+    card.querySelector('.copy-ip').dataset.ip = `${server.host}:${server.port}`;
+
+    return card;
+}
 
 async function fetchServerStatus({ background = false } = {}) {
     // Overlapping polls could paint out of order, and one hung request would otherwise let
@@ -130,66 +191,7 @@ async function fetchServerStatus({ background = false } = {}) {
         const controls = () => grid.querySelectorAll('a, button');
         const focusIndex = [...controls()].indexOf(document.activeElement);
 
-        grid.innerHTML = ''; // Specific clear removing skeletons
-
-        data.data.forEach((server) => {
-            // The card holds two controls (connect, copy address), so the steam:// link is a
-            // stretched overlay anchor rather than the card element itself: a <button> nested
-            // inside an <a> is invalid and announces badly.
-            const card = document.createElement('div');
-            const maxPlayers = Number(server.maxplayers) || 0;
-            const currentPlayers = Number(server.players) || 0;
-            let playerPercentage = 0;
-            if (maxPlayers > 0) {
-                playerPercentage = (currentPlayers / maxPlayers) * 100;
-            }
-
-            const serverName = escapeHTML(`${server.name}`);
-            const serverIp = escapeHTML(`${server.host}:${server.port}`);
-            const serverMap = escapeHTML(`${server.map || 'N/A'}`);
-
-            const state = CARD_STATES[server.status] ?? CARD_STATES.offline;
-            card.className = `group relative surface-card card-hover p-4 rounded-2xl server-card ${state.card}${background ? '' : ' opacity-0 translate-y-2'}`;
-
-            const onlineCount = server.status === 'online'
-                ? `<span class="player-count" data-target="${currentPlayers}">0</span>/${escapeHTML(server.maxplayers || '?')}`
-                : state.label;
-
-            card.innerHTML = `
-                <a class="connect-link absolute inset-0 z-0 rounded-2xl cursor-pointer"></a>
-                <div class="flex justify-between items-start gap-2 mb-2">
-                    <div class="min-w-0 break-words">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${serverName}</h3>
-                        <p class="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                            ${serverIp}
-                            <button type="button" class="copy-ip relative z-10 p-1 -m-1 rounded text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors" aria-label="Copy server address">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3 h-3"><use href="/icons.svg#icon-copy"/></svg>
-                            </button>
-                        </p>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <span class="text-sm font-bold ${state.text}">
-                            ${onlineCount}
-                        </span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 mt-4">
-                    <div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden relative">
-                        <div class="absolute top-0 left-0 h-full rounded-full ${state.bar} transition-all duration-1000 server-bar" data-bar-width="${Math.ceil(playerPercentage / 10) * 10}"></div>
-                    </div>
-                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">${serverMap}</span>
-                </div>
-            `;
-
-            // Set from the raw values so a quote in a host or name can't break out of the
-            // attribute (escapeHTML leaves quotes alone).
-            const link = card.querySelector('.connect-link');
-            link.href = `steam://connect/${server.host}:${server.port}`;
-            link.setAttribute('aria-label', `Connect to ${server.name}`);
-            card.querySelector('.copy-ip').dataset.ip = `${server.host}:${server.port}`;
-
-            grid.appendChild(card);
-        });
+        grid.replaceChildren(...data.data.map((server) => serverCard(server, background)));
 
         if (focusIndex >= 0) { controls().item(focusIndex)?.focus({ preventScroll: true }); }
 
@@ -233,14 +235,13 @@ async function fetchServerStatus({ background = false } = {}) {
         scheduleRetry(ERROR_RETRY_MS);
         updateFreshness();
         if (background) { return; }
-        grid.innerHTML = `
-            <div role="status" class="col-span-full surface-card rounded-2xl p-8 flex flex-col items-center text-center gap-3">
-                <div class="w-11 h-11 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6"><use href="/icons.svg#icon-flag"/></svg>
-                </div>
-                <p class="text-sm font-bold text-slate-900 dark:text-white">Server status unavailable</p>
-                <p class="text-xs text-slate-600 dark:text-slate-400">Failed to contact server API. Please try again later.</p>
-            </div>`;
+        // Names and addresses come from config, so the placeholders already hold them.
+        const servers = [...grid.querySelectorAll('[data-host]')].map((el) => ({ ...el.dataset, status: 'unknown', map: '' }));
+        const notice = document.createElement('p');
+        notice.setAttribute('role', 'status');
+        notice.className = 'col-span-full text-sm text-slate-600 dark:text-slate-400';
+        notice.textContent = 'Live status is unavailable right now. Retrying automatically; you can still connect below.';
+        grid.replaceChildren(notice, ...servers.map((server) => serverCard(server, true)));
     } finally {
         fetchInProgress = false;
         if (!background) { grid.setAttribute('aria-busy', 'false'); }

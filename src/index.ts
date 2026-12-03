@@ -172,9 +172,14 @@ const escapeHtml = (value: string): string =>
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#39;');
 
-const serverPlaceholder = (server: ServerConfig): string =>
+// The data-* attributes let script.js still render usable cards if /api/status fails.
+const serverPlaceholder = (server: ServerConfig): string => {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-conversion -- name isn't type-checked in config JSON
-    `<div class="surface-card rounded-2xl p-4 animate-pulse w-full h-[88px]"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(String(server.name ?? server.id))}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHtml(`${server.host}:${String(server.port)}`)}</p></div>`;
+    const name = escapeHtml(String(server.name ?? server.id));
+    const host = escapeHtml(server.host);
+    const port = escapeHtml(String(server.port));
+    return `<div class="surface-card rounded-2xl p-4 animate-pulse w-full h-[88px]" data-name="${name}" data-host="${host}" data-port="${port}"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div>`;
+};
 
 const modeCard = (mode: ModeConfig): string =>
     `<div class="group space-y-1"><div class="flex justify-center mb-3"><div class="icon-chip w-11 h-11 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${mode.icon}"/></svg></div></div><h3 class="font-bold text-slate-900 dark:text-white mb-2">${escapeHtml(mode.title.trim())}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(mode.description.trim())}</p></div>`;
