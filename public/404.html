@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="system scroll-smooth">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,112 +15,84 @@
     <!-- Compiled from src/input.css (Tailwind + src/custom.css) -->
     <link rel="stylesheet" href="{{tailwindCss}}">
 </head>
-<body class="bg-surface-100 dark:bg-surface-950 text-slate-800 dark:text-ink font-sans antialiased transition-colors duration-300">
+<body class="bg-page text-text font-sans antialiased">
 
-    <!-- Navigation -->
-    <nav class="fixed top-0 w-full z-50 h-16 border-b border-black/5 dark:border-white/5 bg-white/80 dark:bg-black/20 backdrop-blur-xl transition-all duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
-            <div class="flex items-center justify-between h-full">
-                <!-- Logo -->
-                <a href="/" class="min-w-0 flex items-center space-x-3 cursor-pointer select-none">
-                    <div id="logoContainer" class="flex-shrink-0 logo-container-default rounded-lg flex items-center justify-center text-white overflow-hidden {{logoContainerClass}}">
-                        {{logoContainerInner}}
-                    </div>
-                    <span class="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white max-sm:sr-only uppercase truncate">{{communityName}}</span>
-                </a>
-
-                <!-- Links -->
-                <div class="hidden lg:block select-none">
-                    <div class="ml-10 flex items-baseline gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
-                        <a href="/#home" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-                        {{#about}}<a href="/#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
-                        <a href="/#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
-                        <a href="/#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-                        {{#resources}}<a href="/#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-                        {{#ruleGroups}}<a href="/#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
-                    </div>
-                </div>
-
-                <!-- Controls -->
-                <div class="shrink-0 flex items-center space-x-4 border-l border-black/10 dark:border-white/10 pl-4 sm:pl-8">
-                    <!-- Theme Toggle -->
-                    <button id="themeToggle" aria-label="Toggle Theme" class="p-2 rounded-full bg-slate-200/50 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-white transition-colors focus:outline-none" title="Toggle Theme">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 block dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
-                    </button>
-                    <!-- Mobile Menu Toggle -->
-                    <button id="mobileMenuBtn" aria-label="Toggle Mobile Menu" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-white/5 text-slate-800 dark:text-white transition-colors focus:outline-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-menu"/></svg>
-                    </button>
-                    <!-- CTA -->
-                    <a href="/#community" class="hidden sm:flex items-center px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg btn-glow transition-all text-sm gap-2">
-                        <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                    </a>
-                </div>
+    <nav class="navbar" aria-label="Main">
+        <div class="wrap topnav">
+            <a href="/" class="brand display">
+                <span id="logoContainer" class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
+                <span class="truncate">{{communityName}}</span>
+            </a>
+            <div class="desk-links">
+                <a href="/#servers" class="nav-link">Servers</a>
+                {{#about}}<a href="/#about" class="nav-link">About</a>{{/about}}
+                {{#resources}}<a href="/#resources" class="nav-link">Resources</a>{{/resources}}
+                {{#ruleGroups}}<a href="/#rules" class="nav-link">Rules</a>{{/ruleGroups}}
+            </div>
+            <div class="nav-right">
+                <button type="button" data-theme-toggle class="icon-btn theme-desk" aria-label="Toggle theme">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+                </button>
+                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
+                </a>{{/discordLink}}
+                <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileMenu">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-menu"/></svg>
+                </button>
             </div>
         </div>
     </nav>
 
-    <!-- Mobile Menu Overlay -->
-    <div id="mobileMenu" inert class="fixed inset-0 z-40 bg-surface-100/95 dark:bg-surface-950/95 backdrop-blur-xl flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="flex flex-col items-center gap-8 text-xl font-bold tracking-tight">
-            <a href="/#home" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-            {{#about}}<a href="/#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
-            <a href="/#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
-            <a href="/#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-            {{#resources}}<a href="/#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-            {{#ruleGroups}}<a href="/#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
-            <a href="/#community" class="mobile-link mt-4 px-8 py-3 bg-brand-600 text-white rounded-lg btn-glow flex items-center gap-2">
-                <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-            </a>
-        </div>
+    <div id="mobileMenu" inert>
+        <ul class="menu-links display">
+            <li><a href="/#servers" class="mobile-link">Servers{{#menuModes}}<small>{{menuModes}}</small>{{/menuModes}}</a></li>
+            {{#about}}<li><a href="/#about" class="mobile-link">About</a></li>{{/about}}
+            {{#resources}}<li><a href="/#resources" class="mobile-link">Resources</a></li>{{/resources}}
+            {{#ruleGroups}}<li><a href="/#rules" class="mobile-link">Rules</a></li>{{/ruleGroups}}
+        </ul>
+        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link btn btn-primary mt-7">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
+        </a>{{/discordLink}}
+        <button type="button" data-theme-toggle class="menu-theme">
+            <span class="icon-btn" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+            </span>
+            <span class="hidden dark:inline">Switch to light theme</span><span class="dark:hidden">Switch to dark theme</span>
+        </button>
     </div>
 
-    <!-- 404 Section -->
-    <main class="relative pt-32 pb-20 lg:pt-40 lg:pb-32 overflow-hidden flex flex-col justify-center min-h-[calc(100svh-4rem)]">
-        <!-- Layered background: structural grid + brand mesh glow + film grain -->
-        <div class="absolute inset-0 z-0 select-none pointer-events-none">
-            <div class="absolute inset-0 bg-grid"></div>
-            <div class="absolute inset-0 brand-glow"></div>
-            <div class="grain"></div>
-        </div>
-
-        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
-            <h1 class="font-display text-7xl md:text-9xl font-bold leading-none tracking-tight mb-6">
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-500 to-accent-500 dark:from-brand-400 dark:to-accent-400">404</span>
-            </h1>
-            <h2 class="font-display text-3xl md:text-4xl font-bold leading-none tracking-tight text-slate-900 dark:text-white mb-6">
-                Page Not Found
-            </h2>
-            <p class="mt-2 max-w-lg text-lg text-slate-600 dark:text-slate-400 mx-auto mb-10 leading-relaxed">
-                These aren't the droids you're looking for. Let's get you back to the action.
-            </p>
-            <div class="flex flex-col sm:flex-row justify-center gap-4">
-                <a href="/" class="px-8 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg btn-glow transition-all flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> BACK TO HOME
-                </a>
-                <a href="/#servers" class="px-8 py-3 bg-slate-200 dark:bg-white/5 hover:bg-slate-300 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-white font-bold rounded-lg transition-all flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-900 dark:text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> VIEW SERVERS
-                </a>
-            </div>
+    <main id="home" class="wrap flex flex-col justify-center min-h-[calc(100svh-4rem)] py-16">
+        <h1 class="display text-[clamp(96px,16vw,200px)] leading-[0.85] text-accent">404</h1>
+        <h2 class="display mt-4 text-[clamp(40px,4.4vw,64px)] leading-[0.95]">Page not found</h2>
+        <p class="mt-6 mb-10 max-w-[44ch] text-lg leading-relaxed text-soft">
+            These aren't the droids you're looking for. Let's get you back to the action.
+        </p>
+        <div class="flex flex-wrap gap-3.5">
+            <a href="/" class="btn btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Back to home
+            </a>
+            <a href="/#servers" class="btn btn-secondary">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>View servers
+            </a>
         </div>
     </main>
 
-    <!-- Footer -->
-    <footer class="h-16 border-t border-black/5 dark:border-white/5 bg-slate-100 dark:bg-black/40 flex items-center justify-between px-8 z-20 transition-colors duration-300">
-        <div class="flex gap-4 max-w-7xl mx-auto w-full justify-between items-center sm:px-6 lg:px-8">
-            <div class="flex gap-4 footer-icons-container">
-                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="steam">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10"><title>Steam</title><use href="/icons.svg#icon-steam"/></svg>
-                </a>{{/steamLink}}
-                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="twitch">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10 icon-twitch"><title>Twitch</title><use href="/icons.svg#icon-twitch"/></svg>
-                </a>{{/twitchLink}}
-                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="github">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10"><title>GitHub</title><use href="/icons.svg#icon-github"/></svg>
-                </a>{{/githubLink}}
+    <footer class="site-footer">
+        <div class="wrap footer-inner">
+            <a href="/" class="brand display">
+                <span class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
+                <span class="truncate">{{communityName}}</span>
+            </a>
+            <div class="foot-links">
+                {{#discordLink}}<a id="link-discord-footer" href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Discord"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg></a>{{/discordLink}}
+                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Steam group"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg></a>{{/steamLink}}
+                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Twitch"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg></a>{{/twitchLink}}
+                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="GitHub"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-github"/></svg></a>{{/githubLink}}
             </div>
-            <div class="hidden sm:block">© <span id="year"></span> {{communityName}}</div>
+            <span class="copyright">© <span id="year"></span> {{communityName}}</span>
+            <a href="#home" class="totop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-up"/></svg>Back to top</a>
         </div>
     </footer>
 

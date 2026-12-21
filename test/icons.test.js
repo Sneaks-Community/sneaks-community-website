@@ -1,4 +1,4 @@
-// Every /icons.svg#icon-<name> reference must have a matching public/icons/<name>.svg, or the
+// Every #icon-<name> reference must have a matching public/icons/<name>.svg, or the
 // icon silently renders as nothing. Run with: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +13,7 @@ const sources = [
     'public/common.js',
     'public/script.js',
     'src/index.ts',
+    'src/markup.ts',
 ];
 
 const available = new Set(
@@ -25,7 +26,7 @@ test('every referenced icon has a file', () => {
     for (const source of sources) {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed list above
         const text = fs.readFileSync(path.join(root, source), 'utf-8');
-        const referenced = [...text.matchAll(/\/icons\.svg#icon-([a-z0-9-]+)/g)].map((m) => m[1]);
+        const referenced = [...text.matchAll(/#icon-([a-z0-9-]+)/g)].map((m) => m[1]);
         for (const name of referenced) {
             assert.ok(available.has(name), `${source} references #icon-${name}, but public/icons/${name}.svg is missing`);
         }

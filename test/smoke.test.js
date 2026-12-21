@@ -15,14 +15,17 @@ const COMMUNITY_NAME = 'Smoke Test Community';
 const TEST_CONFIG = {
     serversHeading: 'Smoke & Servers',
     joinHelp: { text: 'Install <the game>', link: { label: 'Get it', url: 'https://example.com/?a=1&b=2' } },
-    modes: [{ icon: 'waves', title: 'Surf & Turf', description: 'Fast <b>maps</b>' }],
+    modes: [
+        { id: 'smoke-featured', icon: 'no-such-icon', title: 'Surf & Turf', description: 'Fast <b>maps</b>' },
+        { id: 'smoke-plain', title: 'Retakes', description: 'Plain' },
+    ],
     ruleGroups: [
         { icon: 'shield', title: 'Be <i>nice</i>', rules: [{ title: 'One', description: 'First & foremost' }, { title: 'Two', description: 'Second' }] },
-        { title: 'No icon', rules: [{ title: 'Only', description: 'Alone' }] },
+        { icon: 'no-such-icon', title: 'Ignored icon', rules: [{ title: 'Only', description: 'Alone' }] },
     ],
     servers: [
-        { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>' },
-        { id: 'smoke_unnamed', host: '127.0.0.1', port: 2, type: 'csgo' },
+        { id: 'smoke_test', host: '127.0.0.1', port: 1, type: 'csgo', name: 'Smoke & Test <Server>', mode: 'smoke-featured' },
+        { id: 'smoke_unnamed', host: '127.0.0.1', port: 2, type: 'csgo', mode: 'smoke-plain' },
         { id: 'smoke_numeric', host: '127.0.0.1', port: 3, type: 'csgo', name: 2024 },
     ],
 };
@@ -33,14 +36,45 @@ const discordRequests = [];
 const discordStub = http.createServer((req, res) => {
     discordRequests.push(req.url);
     res.setHeader('Content-Type', 'application/json');
+    if (req.url.startsWith('/invites/failing')) {
+        res.statusCode = 500;
+        res.end('{}');
+        return;
+    }
     res.end(JSON.stringify(DISCORD_REPLY));
 });
 
-let child;
+// A second boot with one mode and no images, whose Discord invite always fails.
+const PLAIN_CONFIG = {
+    modes: [{ id: 'plain', title: 'Plain Mode', description: 'd' }],
+    servers: [{ id: 'plain_one', host: '127.0.0.1', port: 4, type: 'csgo', mode: 'plain' }],
+};
+
+// The featured mode's image. Written for the run only, never over an operator's file.
+const featuredImage = path.join(root, 'user-assets', 'modes', 'smoke-featured.svg');
+const heroImage = path.join(root, 'user-assets', 'hero.svg');
+const createdPaths = [];
+const writeIfAbsent = (file, content) => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    if (fs.existsSync(file)) { return; }
+    const directory = path.dirname(file);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    if (!fs.existsSync(directory)) {
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+        fs.mkdirSync(directory, { recursive: true });
+        createdPaths.push(directory);
+    }
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed paths under user-assets/
+    fs.writeFileSync(file, content);
+    createdPaths.push(file);
+};
+
+let main;
+let plain;
 let childEnv;
 let base;
+let plainBase;
 let temporaryDirectory;
-let output = '';
 
 // Boots a second server with `env` and resolves once it exits; startup checks exit before listening.
 const startup = (env) => new Promise((resolve) => {
@@ -61,20 +95,57 @@ const freePort = () => new Promise((resolve, reject) => {
     });
 });
 
+// Boots dist/index.js with `env` and `config`, resolving once /health answers.
+const serve = async (env, config) => {
+    const configPath = path.join(temporaryDirectory, `serve-${String(Date.now())}-${String(Math.random()).slice(2)}.json`);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
+    fs.writeFileSync(configPath, JSON.stringify(config));
+    const port = await freePort();
+    const url = `http://127.0.0.1:${String(port)}`;
+    const proc = spawn(process.execPath, ['dist/index.js'], { cwd: root, env: { ...env, PORT: String(port), CONFIG_PATH: configPath }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let log = '';
+    proc.stdout.on('data', (chunk) => { log += chunk; });
+    proc.stderr.on('data', (chunk) => { log += chunk; });
+    let exited = false;
+    proc.on('exit', (code) => { exited = true; log += `\n[server exited early with code ${String(code)}]`; });
+
+    // Poll rather than assume a fixed startup delay.
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+        assert.ok(!exited, `server did not stay up:\n${log}`);
+        try {
+            const res = await fetch(`${url}/health`);
+            if (res.ok) { break; }
+        } catch { /* not listening yet */ }
+        assert.ok(Date.now() < deadline, `server did not become ready in 20s:\n${log}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    const stop = async () => {
+        if (proc.exitCode !== null) { return; }
+        const done = new Promise((resolve) => proc.once('exit', resolve));
+        proc.kill('SIGTERM');
+        const timer = setTimeout(() => { proc.kill('SIGKILL'); }, 10_000);
+        await done;
+        clearTimeout(timer);
+    };
+    return { base: url, stop, log: () => log };
+};
+
 before(async () => {
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'snksrv-smoke-'));
-    const configPath = path.join(temporaryDirectory, 'config.json');
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
-    fs.writeFileSync(configPath, JSON.stringify(TEST_CONFIG));
+    const testSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 5"><rect width="8" height="5"/></svg>';
+    writeIfAbsent(featuredImage, testSvg);
+    writeIfAbsent(heroImage, testSvg);
 
     await new Promise((resolve) => { discordStub.listen(0, '127.0.0.1', resolve); });
     const discordApiUrl = `http://127.0.0.1:${String(discordStub.address().port)}`;
 
-    const port = await freePort();
-    base = `http://127.0.0.1:${String(port)}`;
+    const configPath = path.join(temporaryDirectory, 'config.json');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
+    fs.writeFileSync(configPath, JSON.stringify(TEST_CONFIG));
     childEnv = {
         ...process.env,
-        PORT: String(port),
         CONFIG_PATH: configPath,
         COMMUNITY_NAME,
         COMMUNITY_ALIAS: 'smokey',
@@ -88,6 +159,7 @@ before(async () => {
         META_TITLE: '',
         META_DESCRIPTION: '',
         HERO_TAGLINE: '',
+        CLIENT_IP_HEADER: '',
         ABOUT_PARAGRAPH_1: '',
         ABOUT_PARAGRAPH_2: '',
         SITE_URL: 'https://smoke.example',
@@ -96,37 +168,19 @@ before(async () => {
         DISCORD_LINK: 'https://discord.gg/smoketest',
         DISCORD_API_URL: discordApiUrl,
     };
-    child = spawn(process.execPath, ['dist/index.js'], { cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
-
-    child.stdout.on('data', (chunk) => { output += chunk; });
-    child.stderr.on('data', (chunk) => { output += chunk; });
-
-    let exited = false;
-    child.on('exit', (code) => { exited = true; output += `\n[server exited early with code ${String(code)}]`; });
-
-    // Poll rather than assume a fixed startup delay.
-    const deadline = Date.now() + 20_000;
-    for (;;) {
-        assert.ok(!exited, `server did not stay up:\n${output}`);
-        try {
-            const res = await fetch(`${base}/health`);
-            if (res.ok) { break; }
-        } catch { /* not listening yet */ }
-        assert.ok(Date.now() < deadline, `server did not become ready in 20s:\n${output}`);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    main = await serve(childEnv, TEST_CONFIG);
+    base = main.base;
+    plain = await serve({ ...childEnv, DISCORD_LINK: 'https://discord.gg/failing' }, PLAIN_CONFIG);
+    plainBase = plain.base;
 });
 
 after(async () => {
-    if (child && child.exitCode === null) {
-        const exited = new Promise((resolve) => child.once('exit', resolve));
-        child.kill('SIGTERM');
-        const timer = setTimeout(() => { child.kill('SIGKILL'); }, 10_000);
-        await exited;
-        clearTimeout(timer);
-    }
+    await Promise.all([main?.stop(), plain?.stop()]);
     if (temporaryDirectory) {
         fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+    for (const created of createdPaths.toReversed()) {
+        fs.rmSync(created, { recursive: true, force: true });
     }
     discordStub.closeAllConnections();
     discordStub.close();
@@ -139,9 +193,9 @@ test('GET / serves the branded page with every token substituted', async () => {
     const body = await res.text();
     assert.ok(body.includes(COMMUNITY_NAME), 'COMMUNITY_NAME was not injected into the page');
     assert.equal(body.includes('{{'), false, 'page still contains an unsubstituted {{token}}');
-    // A short grid grows when the cards arrive, pushing every #fragment below it out of reach.
-    const skeletons = [...body.matchAll(/animate-pulse/g)].length;
-    assert.equal(skeletons, TEST_CONFIG.servers.length, 'skeleton count does not match configured servers');
+    // Rows are rendered whole on the server, so nothing below them moves when data lands.
+    assert.equal([...body.matchAll(/class="server-row"/g)].length, TEST_CONFIG.servers.length, 'row count does not match configured servers');
+    assert.equal(body.includes('animate-pulse'), false, 'pending rows must not pulse: nothing loops');
 });
 
 test('GET /icons.svg serves the sprite built from public/icons/', async () => {
@@ -152,13 +206,24 @@ test('GET /icons.svg serves the sprite built from public/icons/', async () => {
     const symbols = [...body.matchAll(/<symbol id="icon-[a-z0-9-]+"/g)].length;
     const files = fs.readdirSync(path.join(root, 'public', 'icons')).filter((f) => f.endsWith('.svg')).length;
     assert.equal(symbols, files, 'sprite symbol count does not match public/icons/');
+
+    // Pages link one hashed sprite URL, so new icons reach visitors without a cache purge.
+    for (const page of ['/', '/missing-page']) {
+        const html = await (await fetch(`${base}${page}`)).text();
+        const urls = new Set([...html.matchAll(/href="(\/icons\.svg[^"#]*)#/g)].map((m) => m[1]));
+        assert.equal(urls.size, 1, `${page} links ${String(urls.size)} sprite URLs`);
+        const [url] = urls;
+        assert.match(url, /^\/icons\.svg\?v=[\w-]+$/, `${page} links an unhashed sprite`);
+        assert.match((await fetch(`${base}${url}`)).headers.get('cache-control'), /max-age=31536000, immutable/);
+    }
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=300', 'the bare sprite URL must stay short-lived');
 });
 
 test('hashed asset URLs are served immutable, bare ones are not', async () => {
     const body = await (await fetch(`${base}/`)).text();
     const hashed = [...body.matchAll(/(?:src|href)="(\/[^"]+\?v=[\w-]+)"/g)].map((m) => m[1]);
-    // theme-init.js, tailwind.css, lib/motion.js, common.js, script.js
-    assert.equal(hashed.length, 5, `expected 5 hashed asset URLs, got ${String(hashed.length)}`);
+    // theme-init.js, tailwind.css, common.js, script.js
+    assert.equal(hashed.length, 4, `expected 4 hashed asset URLs, got ${String(hashed.length)}`);
 
     for (const url of hashed) {
         const res = await fetch(`${base}${url}`);
@@ -175,6 +240,13 @@ test('hashed asset URLs are served immutable, bare ones are not', async () => {
     const wrong = await fetch(`${base}/tailwind.css?v=wrong`);
     assert.equal(wrong.status, 200);
     assert.equal(wrong.headers.get('cache-control'), 'public, max-age=300');
+});
+
+test('the page ships no animation library or decorative layers', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    assert.equal(/lib\/motion/.test(body), false, 'the page still loads the animation library');
+    assert.equal(/class="[^"]*\b(glow|grain|bg-grid|aurora|ambient|seam-top|seam-bottom|reveal|btn-glow)\b/.test(body), false, 'a decorative layer is still in the page');
+    assert.equal((await fetch(`${base}/lib/motion.js`)).status, 404, 'the animation library is still served');
 });
 
 test('GET /api/status answers without waiting for an unreachable server', async () => {
@@ -224,9 +296,34 @@ test('a failed query logs why it failed, down to the last attempt', async () => 
     // Written as the entry turns offline above, but the log line can trail the HTTP response.
     const reason = /"reason":"Failed all \d+ attempts \(last attempt: [^"]+\)"/;
     const deadline = Date.now() + 5000;
-    while (!reason.test(output)) {
-        assert.ok(Date.now() < deadline, `no query failure reason logged:\n${output}`);
+    while (!reason.test(main.log())) {
+        assert.ok(Date.now() < deadline, `no query failure reason logged:\n${main.log()}`);
         await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+});
+
+// RateLimit-Remaining is per limiter key, so a drop of one means both requests shared an address.
+test('the rate limiter keys on the last forwarded address, and only when CLIENT_IP_HEADER is set', async () => {
+    const remaining = async (target, forwardedFor) => {
+        const res = await fetch(`${target}/api/status`, { headers: { 'X-Forwarded-For': forwardedFor } });
+        return Number(res.headers.get('ratelimit-remaining'));
+    };
+
+    const unset = await remaining(base, '5.5.5.5');
+    assert.equal(await remaining(base, '6.6.6.6'), unset - 1, 'the header was trusted without CLIENT_IP_HEADER');
+
+    // No Discord link: the shared stub's request log belongs to the Discord test.
+    const custom = await serve({ ...childEnv, CLIENT_IP_HEADER: 'X-Forwarded-For', DISCORD_LINK: '' }, TEST_CONFIG);
+    try {
+        const first = await remaining(custom.base, '1.1.1.1, 2.2.2.2');
+        assert.ok(Number.isInteger(first) && first > 0, 'no RateLimit-Remaining header');
+        assert.equal(await remaining(custom.base, '9.9.9.9, 2.2.2.2'), first - 1, 'a client-supplied entry changed the key');
+        assert.equal(await remaining(custom.base, '2.2.2.2, 3.3.3.3'), first, 'the last entry is not the key');
+        // Not an address: the socket address is the key, never the raw string.
+        const fallback = await remaining(custom.base, 'not-an-ip');
+        assert.equal(await remaining(custom.base, 'also-not-an-ip'), fallback - 1, 'an invalid header was used as the key');
+    } finally {
+        await custom.stop();
     }
 });
 
@@ -234,7 +331,10 @@ test('unknown paths 404 as HTML for browsers and JSON for the API', async () => 
     const html = await fetch(`${base}/nope`, { headers: { Accept: 'text/html' } });
     assert.equal(html.status, 404);
     assert.match(html.headers.get('content-type'), /text\/html/);
-    assert.ok((await html.text()).includes(COMMUNITY_NAME), '404 page is not the branded one');
+    const notFound = await html.text();
+    assert.ok(notFound.includes(COMMUNITY_NAME), '404 page is not the branded one');
+    assert.ok(notFound.includes('href="/#servers"'), '404 page lost its way back to the servers');
+    assert.ok(notFound.includes('data-theme-toggle'), '404 page has no theme toggle');
 
     const json = await fetch(`${base}/api/nope`);
     assert.equal(json.status, 404);
@@ -254,7 +354,38 @@ test('Discord counts reach clients as two numbers, fetched on the server\'s own 
     // Exact shape: nothing else from Discord's reply may leak through.
     assert.deepEqual(body.discord, { online: 312, members: 4120 });
     // Every test above hit the API, yet Discord was asked once: requests cannot trigger a fetch.
-    assert.deepEqual(discordRequests, ['/invites/smoketest?with_counts=true']);
+    assert.deepEqual(discordRequests.filter((url) => url.includes('smoketest')), ['/invites/smoketest?with_counts=true']);
+});
+
+test('the nav links only to sections that render', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    assert.equal(body.includes('href="#community"'), false, 'the nav still links to the community section');
+    // Servers and Rules: the test config has rules but no About copy or resource links.
+    assert.equal([...body.matchAll(/class="nav-link/g)].length, 2, 'nav links do not match the rendered sections');
+    assert.equal([...body.matchAll(/data-theme-toggle/g)].length, 2, 'expected a desktop and a menu theme toggle');
+});
+
+test('Discord counts are in the page itself', async () => {
+    const deadline = Date.now() + 5000;
+    let body;
+    for (;;) {
+        body = await (await fetch(`${base}/`)).text();
+        if (body.includes('312 people are in Discord right now.')) { break; }
+        assert.ok(Date.now() < deadline, 'the page never carried the Discord counts');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(body.includes('4,120 members. Find a squad, hang out, and jump into the action.'), 'the band line lacks the member count');
+    assert.ok(body.includes('<span class="chip-count">4.1K</span>'), 'the member chip lacks its count');
+    assert.equal(body.includes('data-discord-members hidden'), false, 'a member chip is hidden despite counts');
+    assert.ok(body.includes('id="link-steam-band"'), 'the band lost its Steam link');
+    assert.equal(body.includes('id="community"'), false, 'the community section is still in the page');
+    assert.equal(body.includes('Hundreds of members online'), false, 'the page still makes a size claim');
+
+    const plainBody = await (await fetch(`${plainBase}/`)).text();
+    assert.ok(plainBody.includes('Join us on Discord.'), 'no neutral heading without counts');
+    assert.ok(plainBody.includes('>Find a squad, hang out, and jump into the action.<'), 'the band line without counts is wrong');
+    const chips = [...plainBody.matchAll(/data-discord-members(.{7})/g)].map((m) => m[1]);
+    assert.ok(chips.length > 0 && chips.every((after) => after === ' hidden'), 'member chips must be hidden without counts');
 });
 
 test('GET /health answers on loopback', async () => {
@@ -270,7 +401,11 @@ test('the shipped example config is loadable', () => {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- icon names from the shipped example
         assert.ok(icon === undefined || fs.existsSync(path.join(root, 'public', 'icons', `${icon}.svg`)), `example icon "${icon}" does not exist`);
     }
+    const modeIds = (example.modes ?? []).map((mode) => mode.id);
+    for (const id of modeIds) { assert.match(id, /^[a-z0-9-]+$/, `example mode id "${id}" is not lowercase letters, digits and hyphens`); }
+    assert.equal(new Set(modeIds).size, modeIds.length, 'example mode ids are not unique');
     for (const server of example.servers) {
+        assert.ok(server.mode === undefined || modeIds.includes(server.mode), `example server "${server.id}" names an unknown mode`);
         assert.ok(server.id && server.host && server.type, 'example server entry is missing a required field');
         assert.ok(Number.isInteger(server.port) && server.port > 0 && server.port < 65_536, 'example server port is invalid');
     }
@@ -296,7 +431,7 @@ test('unset copy is left out and the title falls back to the community name', as
 test('unset links are left out of the page and the structured data', async () => {
     const body = await (await fetch(`${base}/`)).text();
     assert.ok(body.includes('href="https://steamcommunity.com/groups/smoke"'), 'a set link is missing');
-    for (const id of ['link-twitch-community', 'link-github-community', 'link-twitch-footer', 'link-github-footer', 'resources']) {
+    for (const id of ['link-twitch-band', 'link-twitch-footer', 'link-github-footer', 'resources']) {
         assert.equal(body.includes(`id="${id}"`), false, `#${id} should be left out when its link is unset`);
     }
     assert.equal(body.includes('href="#resources"'), false, 'the nav links to a section that was left out');
@@ -310,16 +445,81 @@ test('unset links are left out of the page and the structured data', async () =>
     assert.equal(notFound.includes('href="/#resources"'), false, 'the 404 nav links to a section that was left out');
 });
 
+const serversSection = (body) => /<section id="servers"[\s\S]*?<\/section>/.exec(body)[0];
+
 test('server names and addresses are in the HTML before any script runs', async () => {
+    const servers = serversSection(await (await fetch(`${base}/`)).text());
+    assert.ok(servers.includes('Smoke &amp; Test &lt;Server&gt;'), 'configured name missing or unescaped');
+    assert.equal(servers.includes('<Server>'), false, 'server name was injected as raw HTML');
+    assert.ok(servers.includes('href="steam://connect/127.0.0.1:1"'), 'connect link missing');
+    assert.ok(servers.includes('aria-label="Connect to Smoke &amp; Test &lt;Server&gt;"'), 'connect link has no accessible name');
+    assert.ok(servers.includes('>smoke_unnamed</h4>'), 'a server without a name should show its id');
+    assert.ok(servers.includes('>2024</h4>'), 'a numeric name should show as text');
+    assert.equal([...servers.matchAll(/class="server-row"/g)].length, 3);
+});
+
+test('servers are grouped by featured mode', async () => {
+    const servers = serversSection(await (await fetch(`${base}/`)).text());
+    const featured = /id="mode-smoke-featured"[\s\S]*?(?=<div class="group|$)/.exec(servers)?.[0];
+    assert.ok(featured, 'the featured mode has no group');
+    assert.ok(featured.includes('src="/modes/smoke-featured.svg"') && featured.includes('loading="lazy"'), 'the featured group lacks its lazy image');
+    assert.ok(featured.includes('Fast &lt;b&gt;maps&lt;/b&gt;'), 'mode description missing or unescaped');
+    assert.ok(featured.includes('data-id="smoke_test"'), 'the featured server is not in its group');
+    const more = /class="group group--more"[\s\S]*$/.exec(servers)?.[0];
+    assert.ok(more, 'there is no More modes group');
+    assert.ok(more.includes('>More modes</h3>') && more.includes('<p>Retakes</p>'), 'More modes lacks its label or mode list');
+    assert.ok(more.includes('data-id="smoke_unnamed"') && more.includes('data-id="smoke_numeric"'), 'the other servers are not in More modes');
+    assert.equal(servers.includes('id="mode-smoke-plain"'), false, 'a mode without an image got its own group');
+});
+
+test('the hero leads with the community name', async () => {
     const body = await (await fetch(`${base}/`)).text();
-    const grid = /<div id="server-grid"[^>]*>([\s\S]*?)<\/div>\s*<p id="copy-status"/.exec(body)[1];
-    assert.ok(grid.includes('Smoke &amp; Test &lt;Server&gt;'), 'configured name missing or unescaped');
-    assert.equal(grid.includes('<Server>'), false, 'server name was injected as raw HTML');
-    assert.ok(grid.includes('127.0.0.1:1') && grid.includes('127.0.0.1:2'), 'connect address missing');
-    assert.ok(grid.includes('smoke_unnamed'), 'a server without a name should show its id');
-    assert.ok(grid.includes('>2024</p>'), 'a numeric name should show as text');
-    assert.ok(grid.includes('data-name="Smoke &amp; Test &lt;Server&gt;" data-host="127.0.0.1" data-port="1"'), 'placeholders must carry what the status-failure fallback renders from');
-    assert.equal([...grid.matchAll(/motion-safe:animate-pulse/g)].length, TEST_CONFIG.servers.length, 'placeholders must pulse only when motion is allowed');
+    const headings = [...body.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1].trim());
+    assert.deepEqual(headings, [COMMUNITY_NAME], 'the page needs exactly one h1, the community name');
+    assert.equal(body.includes('Welcome to'), false);
+    assert.ok(body.includes('data-mode-maps="smoke-featured"'), 'the featured mode is not in the hero index');
+    assert.ok(body.includes('<a class="also" href="#more-modes">Also running<b>Retakes</b></a>'), 'the hero does not link to the other modes');
+    assert.ok(body.includes('class="group group--more" id="more-modes"'), 'the More modes group has no anchor');
+    assert.ok(body.includes('hero-art--svg'), 'the hero image is missing');
+    assert.match(body, /<link rel="preload" as="image" href="\/hero\.svg" media="\(min-width: 901px\)"/, 'the hero preload must be desktop-only');
+    const plainBody = await (await fetch(`${plainBase}/`)).text();
+    assert.equal(plainBody.includes('class="mode-index"'), false, 'a hero index with no featured modes');
+});
+
+test('the More modes heading and line come from config.json when set', async () => {
+    const custom = await serve(childEnv, { ...TEST_CONFIG, moreModes: { title: 'Other & more', description: 'Try <these> too' } });
+    try {
+        const more = /class="group group--more"[\s\S]*$/.exec(serversSection(await (await fetch(`${custom.base}/`)).text()))?.[0];
+        assert.ok(more?.includes('>Other &amp; more</h3>'), 'custom More modes heading missing or unescaped');
+        assert.ok(more.includes('<p>Try &lt;these&gt; too</p>'), 'custom More modes line missing or unescaped');
+        assert.equal(more.includes('<p>Retakes</p>'), false, 'the generated list should give way to the custom line');
+    } finally {
+        await custom.stop();
+    }
+});
+
+test('resource cards name the site they open', async () => {
+    const custom = await serve({ ...childEnv, STATS_LINK: 'https://www.stats.example.com/player?id=1', BANS_LINK: '/bans' }, TEST_CONFIG);
+    try {
+        const body = await (await fetch(`${custom.base}/`)).text();
+        assert.match(body, /id="resource-stats-card"[^]*?<span class="res-host">stats\.example\.com<\/span>/);
+        assert.match(body, /id="resource-bans-card"[^]*?<span class="res-host"><\/span>/, 'a relative link has no host to show');
+    } finally {
+        await custom.stop();
+    }
+});
+
+test('the server refuses to start on an empty More modes heading', async () => {
+    const { code, log } = await startupWith('bad-more-modes', { moreModes: { title: ' ' } });
+    assert.equal(code, 1);
+    assert.match(log, /moreModes\.title/);
+});
+
+test('without mode images the servers form one plain list', async () => {
+    const servers = serversSection(await (await fetch(`${plainBase}/`)).text());
+    assert.equal([...servers.matchAll(/class="group group--plain"/g)].length, 1);
+    assert.equal(servers.includes('More modes'), false);
+    assert.equal(servers.includes('<img'), false);
 });
 
 test('structured data carries the logo, founding year and alias', async () => {
@@ -364,24 +564,40 @@ test('the server refuses to start without COMMUNITY_NAME', async () => {
     assert.match(log, /COMMUNITY_NAME is required/);
 });
 
-test('the servers heading, join help and game-mode cards come from config.json', async () => {
+test('the servers heading and join help come from config.json, and mode cards are gone', async () => {
     const body = await (await fetch(`${base}/`)).text();
     assert.match(body, />Smoke &amp; Servers<\/h2>/);
     assert.ok(body.includes('Install &lt;the game&gt; <a href="https://example.com/?a=1&amp;b=2"'), 'join help missing or unescaped');
-    assert.ok(body.includes('Surf &amp; Turf') && body.includes('Fast &lt;b&gt;maps&lt;/b&gt;'), 'mode card missing or unescaped');
+    assert.equal(body.includes('id="modes-grid"'), false, 'the mode cards section is still in the page');
     assert.equal(body.includes('<b>maps</b>'), false, 'mode text was injected as raw HTML');
-    assert.ok(body.includes('/icons.svg#icon-waves'), 'mode icon missing');
     assert.equal(body.includes('KZ Climb'), false, 'a built-in mode card is still in the page');
     assert.equal(body.includes('CS:GO'), false, 'the page still names a game nobody configured');
 });
 
-test('the server refuses to start on a mode icon that does not exist', async () => {
-    const configPath = path.join(temporaryDirectory, 'bad-icon.json');
+// Boots with TEST_CONFIG changed by `patch` and returns what startup() saw.
+const startupWith = async (name, patch) => {
+    const configPath = path.join(temporaryDirectory, `${name}.json`);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- own temp dir
-    fs.writeFileSync(configPath, JSON.stringify({ ...TEST_CONFIG, modes: [{ icon: 'no-such-icon', title: 'x', description: 'y' }] }));
-    const { code, log } = await startup({ ...childEnv, CONFIG_PATH: configPath });
+    fs.writeFileSync(configPath, JSON.stringify({ ...TEST_CONFIG, ...patch }));
+    return startup({ ...childEnv, CONFIG_PATH: configPath });
+};
+
+test('the server refuses to start on a mode without an id', async () => {
+    const { code, log } = await startupWith('no-mode-id', { modes: [{ title: 'x', description: 'y' }], servers: [TEST_CONFIG.servers[2]] });
     assert.equal(code, 1);
-    assert.match(log, /modes\[0\]\.icon/);
+    assert.match(log, /modes\[0\]\.id/);
+});
+
+test('the server refuses to start on two modes with the same id', async () => {
+    const { code, log } = await startupWith('dup-mode-id', { modes: [{ id: 'a', title: 'x', description: 'y' }, { id: 'a', title: 'z', description: 'w' }], servers: [TEST_CONFIG.servers[2]] });
+    assert.equal(code, 1);
+    assert.match(log, /modes\[1\]\.id/);
+});
+
+test('the server refuses to start on a server naming a mode that does not exist', async () => {
+    const { code, log } = await startupWith('bad-server-mode', { servers: [{ ...TEST_CONFIG.servers[0], mode: 'nope' }] });
+    assert.equal(code, 1);
+    assert.match(log, /servers\[0\]\.mode/);
 });
 
 test('rule groups come from config.json, numbered and escaped', async () => {
@@ -390,10 +606,20 @@ test('rule groups come from config.json, numbered and escaped', async () => {
     assert.ok(rules, 'the Rules section is missing');
     assert.ok(rules.includes('Be &lt;i&gt;nice&lt;/i&gt;') && rules.includes('First &amp; foremost'), 'rule text missing or unescaped');
     assert.equal(rules.includes('<i>nice</i>'), false, 'rule text was injected as raw HTML');
-    assert.deepEqual([...rules.matchAll(/>(\d+)<\/div>/g)].map((m) => m[1]), ['1', '2', '1'], 'each group numbers its own rules from 1');
-    assert.equal([...rules.matchAll(/icons\.svg#icon-/g)].length, 2, 'only the group with an icon (plus the report link) shows one');
+    const lists = [...rules.matchAll(/<ol class="rules-list">([\s\S]*?)<\/ol>/g)].map((m) => m[1]);
+    assert.equal(lists.length, 2, 'each group is one numbered list');
+    assert.deepEqual(lists.map((list) => [...list.matchAll(/<li>/g)].length), [2, 1], 'each list holds its own rules');
+    const groups = [...rules.matchAll(/<div class="rule-group">[\s\S]*?<\/ol><\/div>/g)].map((m) => m[0]).join('');
+    assert.equal(groups.includes('/icons.svg'), false, 'rule groups show no icons');
     assert.equal(body.includes('Account Sharing'), false, 'a built-in rule is still in the page');
     assert.ok(body.includes('href="#rules"'), 'the nav lost its Rules link');
+});
+
+test('sections follow the approved order', async () => {
+    const body = await (await fetch(`${base}/`)).text();
+    const positions = ['home', 'discord', 'servers', 'rules'].map((id) => body.indexOf(`id="${id}"`));
+    assert.ok(positions.every((position) => position >= 0), `a section is missing: ${String(positions)}`);
+    assert.deepEqual(positions, positions.toSorted((a, b) => a - b), 'sections are out of order');
 });
 
 test('the server refuses to start on a rule with no description', async () => {

@@ -7,7 +7,6 @@ coverage/
 .env*
 !.env.example
 plans/
-public/lib
 public/tailwind.css
 public/fonts
 config/config.json

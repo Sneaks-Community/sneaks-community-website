@@ -9,7 +9,7 @@ A highly configurable & lightweight static landing page designed for [Sneak's Co
 
 - **Server Status Dashboard:** Automatically pings a list of configurable servers via GameDig ([supported games](https://github.com/gamedig/node-gamedig/blob/master/GAMES_LIST.md)) to query live status, player counts, and maps.
 - **Configurable External Links:** Manage social media, community platforms, and the Discord invite link through environment variables.
-- **Dark/Light Mode Theme:** Beautiful user interface featuring motion animations and a togglabe theme.
+- **Dark/Light Mode Theme:** Beautiful user interface with a toggleable light and dark theme.
 - **Caching Mechanism:** Implements data caching to avoid spamming server queries.
 - **JSON Status Endpoint:** Exposes a `/api/status` JSON endpoint for live server status queries.
 
@@ -41,16 +41,16 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `META_TITLE` | Page title, also used as the OpenGraph/Twitter title | `COMMUNITY_NAME` |
 | `SITE_URL` | Canonical site origin (no trailing slash); fills canonical/OpenGraph/Twitter URLs, the absolute `og:image`, and `robots.txt` / `sitemap.xml` | *required* (the app won't start without it) |
 | `META_DESCRIPTION` | SEO meta description (also OpenGraph/Twitter description and the structured data `description`) | *unset* (tags omitted) |
-| `HERO_TAGLINE` | Hero subtitle line | *unset* (omitted) |
+| `HERO_TAGLINE` | The line under the community name at the top of the page | *unset* (omitted) |
 | `ABOUT_PARAGRAPH_1` / `ABOUT_PARAGRAPH_2` | The first two paragraphs of the About section | *unset* (omitted; the whole section too if `globalReach` is also unset) |
 | `STEAM_LINK` | Steam group/community link | *unset* (hidden) |
 | `TWITCH_LINK` | Twitch channel link | *unset* (hidden) |
 | `GITHUB_LINK` | GitHub organization/repo link | *unset* (hidden) |
-| `DISCORD_LINK` | Discord invite used by the "JOIN DISCORD" CTAs. An invite link (`discord.gg/<code>`) also enables [live member counts](#live-discord-member-counts) | *unset* (Discord buttons and card hidden) |
+| `DISCORD_LINK` | Discord invite used by the Join Discord buttons and the Discord band. An invite link (`discord.gg/<code>`) also enables [live member counts](#live-discord-member-counts) | *unset* (Discord buttons and band hidden) |
 | `DISCORD_API_URL` | Base URL the member counts are fetched from; only the tests change it | `https://discord.com/api/v10` |
-| `STATS_LINK` | "Player Statistics" resource card destination | *unset* (card hidden; the Resources section too if `BANS_LINK` is also unset) |
-| `BANS_LINK` | "Ban List" resource card destination | *unset* (card hidden) |
-| `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player Statistics" / "Ban List" card title | *unset* (title only) |
+| `STATS_LINK` | "Player statistics" resource link | *unset* (link hidden; the Resources section too if `BANS_LINK` is also unset) |
+| `BANS_LINK` | "Ban list" resource link | *unset* (link hidden) |
+| `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player statistics" / "Ban list" link title | *unset* (title only) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list | `http://localhost:3000` |
 | `CLIENT_IP_HEADER` | Name of the header your proxy puts the real client IP in; see [Client IP resolution](#client-ip-resolution) | *unset* (TCP peer address) |
 
@@ -74,9 +74,11 @@ address from:
 ### Live Discord member counts
 
 When `DISCORD_LINK` is an invite link (`discord.gg/<code>` or `discord.com/invite/<code>`), two
-live numbers appear. The Discord card shows how many members are online ("312 members online now")
-in place of its static copy, and the navbar's "JOIN DISCORD" button carries the total member count
-in a small chip. Use an invite that never expires.
+live numbers appear. The Discord band's heading says how many people are online ("312 people are in
+Discord right now."), the line under it gives the member total, and the Join Discord buttons carry the
+total as a small chip. The numbers are part of the page when it is served, so they show without
+waiting for any script. Without them the band reads "Join us on Discord." and the chips are left out.
+Use an invite that never expires.
 
 The server asks Discord's public invite endpoint every 10 minutes, on its own timer; no token is
 needed. Visitors' browsers never contact Discord, and no request to this app can trigger or alter
@@ -106,11 +108,10 @@ Example `config/config.json`:
   "aboutHeading": "OVER A DECADE OF GAMING.",
   "globalReach": "Servers in the US with an international community.",
   "modes": [
-    { "icon": "waves", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
+    { "id": "surf", "title": "Surf", "description": "Surf triangles on over 1000 maps. Tiers 1-6." }
   ],
   "ruleGroups": [
     {
-      "icon": "shield",
       "title": "Community Rules",
       "rules": [
         { "title": "Respect", "description": "Be considerate. Friendly banter is normal, but abuse is not tolerated." }
@@ -123,7 +124,8 @@ Example `config/config.json`:
       "host": "127.0.0.1",
       "port": 27015,
       "type": "csgo",
-      "name": "Tier 1 Surf"
+      "name": "Tier 1 Surf",
+      "mode": "surf"
     }
   ]
 }
@@ -133,14 +135,31 @@ Only `servers` is required. The other keys fill parts of the page and are left o
 
 | Key | Fills | When absent |
 | --- | --- | --- |
-| `serversHeading` | The heading above the server cards | `SERVERS` |
+| `serversHeading` | The heading above the server list | `SERVERS` |
 | `joinHelp` | A line under the servers heading on how to join: `text`, plus an optional `link` with a `label` and `url` shown after it | Omitted |
 | `aboutHeading` | The heading of the About section | `ABOUT` |
 | `globalReach` | The last paragraph of the About section | Omitted |
-| `modes` | One card per game mode under the servers; `icon` names a file in `public/icons/` without `.svg` | Mode cards hidden |
-| `ruleGroups` | The Rules section: each group has a `title`, an optional `icon` (as in `modes`) and a numbered list of `rules`, each with a `title` and `description` | Rules section and its nav links hidden |
+| `modes` | The game modes. Each has an `id` (lowercase letters, digits and hyphens, unique), a `title` and a `description`. A server joins a mode by naming its `id` in the server's `mode`. Modes with an image (see [Images](#images)) get their own server group. An `icon` key is accepted and ignored | One plain server list |
+| `moreModes` | The group holding servers whose mode has no image: an optional `title` (the heading) and `description` (the line under it) | `More modes`, over a list of those modes' titles |
+| `ruleGroups` | The Rules section: each group has a `title` and a numbered list of `rules`, each with a `title` and `description`. An `icon` from older configs is accepted and ignored | Rules section and its nav links hidden |
 
 `config/config.json.example` has the full set used on snksrv.com.
+
+> [!IMPORTANT]
+> Upgrading from 2.x: every entry in `modes` now needs an `id`, and the app refuses to start without one (the error names the entry, e.g. `modes[0].id`). Add an `id` to each mode, then a `mode` to each server that belongs to one.
+
+#### Images
+
+Images are optional and found by file name in `user-assets/` when the app starts; restart it after adding or removing one. There are no config keys for them.
+
+| File | Shows |
+| --- | --- |
+| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit. The caption covers the bottom quarter; phones show a 16:10 strip |
+| `hero.svg`, or `hero-1600.webp` with an optional `hero-2560.webp` | The large image beside the community name, on desktop only. Phones never download it. Shows a roughly square center crop that fades out on the left and bottom (dark theme) or from the top-right corner outward (light theme) |
+
+A mode with an image is featured: its servers get their own group with the image, and its title appears in the hero. Servers of every other mode go in a last group named More modes. With no mode images the servers form one plain list. Every featured mode adds a word to the hero, and about 3 to 4 fit. An SVG wins over WebP files of the same name.
+
+Keep WebP files small, since they load on every desktop visit: at most 50 KB at 800 px wide, 150 KB at 1600 px and 300 KB at 2560 px (quality around 75 is usually enough). Encode them from a lossless screenshot (PNG, 2560 px wide or more).
 
 ### Docker Deployment
 
@@ -183,8 +202,9 @@ To comply with Open Graph Protocol standards, and to have a nice looking embed, 
 #### Icons
 
 Icons live one per file in `public/icons/` as plain, renderable SVGs. At startup they are
-concatenated into a single sprite served at `/icons.svg` (cached for a day) and referenced from the
-markup as `<use href="/icons.svg#icon-<filename>"/>`. To add an icon, drop `name.svg` into
+concatenated into a single sprite served at `/icons.svg` and referenced from the markup as
+`<use href="/icons.svg#icon-<filename>"/>`. The server adds a content hash (`/icons.svg?v=<hash>#...`)
+when it renders the page, so the sprite is cached for a year and a changed icon needs no cache purge. To add an icon, drop `name.svg` into
 `public/icons/` and reference `#icon-name`; no build step is involved. `npm test` checks that every
 reference resolves to a file.
 

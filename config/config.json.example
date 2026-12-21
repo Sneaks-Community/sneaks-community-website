@@ -11,34 +11,36 @@
   "globalReach": "Servers in the US with an international community, serving nearly 2 million unique players from over 200 countries and territories.",
   "modes": [
     {
-      "icon": "waves",
+      "id": "surf",
       "title": "Surf",
       "description": "Surf triangles on over 1000 maps. Tiers 1-6."
     },
     {
-      "icon": "kz-climb",
+      "id": "kz",
       "title": "KZ Climb",
       "description": "Scale towering structures and master technical movement."
     },
     {
-      "icon": "arrow-up",
+      "id": "bhop",
       "title": "Bhop",
       "description": "Hop, skip and jump your way through maps."
     },
     {
-      "icon": "crosshair",
+      "id": "arenas",
       "title": "1v1 Arenas",
       "description": "Face off in competitive 1v1 skill match-ups."
     },
     {
-      "icon": "retakes",
+      "id": "retakes",
       "title": "Retakes",
       "description": "Compete in a fast-paced 5v5 site retake scenario!"
     }
   ],
+  "moreModes": {
+    "description": "Face off in 1v1 skill match-ups, retake bomb sites 5v5, or unwind on minigames."
+  },
   "ruleGroups": [
     {
-      "icon": "shield",
       "title": "Community Rules",
       "rules": [
         {
@@ -72,7 +74,6 @@
       ]
     },
     {
-      "icon": "timer",
       "title": "Timer Rules",
       "rules": [
         {
@@ -96,7 +97,8 @@
       "host": "your-server-host.com",
       "port": 27015,
       "type": "csgo",
-      "name": "Example Server"
+      "name": "Example Server",
+      "mode": "surf"
     }
   ]
 }

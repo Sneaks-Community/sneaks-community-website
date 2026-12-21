@@ -11,7 +11,7 @@ export default tseslint.config(
   pluginSecurity.configs.recommended,
 
   {
-    ignores: ["dist/**", "node_modules/**", "public/lib/**"],
+    ignores: ["dist/**", "node_modules/**"],
   },
 
   {
@@ -85,14 +85,12 @@ export default tseslint.config(
   },
 
   {
-    // Browser-targeted scripts: everything served from public/, plus the bundle
-    // entry that esbuild compiles into public/lib/.
-    files: ["public/**/*.js", "src/motion-entry.js"],
+    // Browser-targeted scripts served from public/.
+    files: ["public/**/*.js"],
     languageOptions: {
       globals: {
         ...globals.browser,
         ...globals.es2023,
-        Motion: "readonly",
       },
     },
     rules: {

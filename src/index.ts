@@ -12,7 +12,9 @@ import { GameDig } from 'gamedig';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
+import { detectHeroImage, detectImage } from './images.js';
 import { logger } from './logger.js';
+import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type PageMode, type PageServer, ruleGroup, type MoreModes, type RuleGroupConfig, serverGroups } from './markup.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -35,24 +37,16 @@ interface ServerConfig {
     port: number;
     type: string;
     name?: string;
+    mode?: string;
 }
 
+// An `icon` key is accepted and ignored.
 interface ModeConfig {
-    icon: string;
+    id: string;
     title: string;
     description: string;
 }
 
-interface RuleConfig {
-    title: string;
-    description: string;
-}
-
-interface RuleGroupConfig {
-    icon?: string;
-    title: string;
-    rules: RuleConfig[];
-}
 
 interface JoinHelpConfig {
     text: string;
@@ -67,6 +61,7 @@ interface AppConfig {
     modes?: ModeConfig[];
     ruleGroups?: RuleGroupConfig[];
     joinHelp?: JoinHelpConfig;
+    moreModes?: MoreModes;
 }
 
 // Read and validate configuration; CONFIG_PATH overrides the default location.
@@ -102,7 +97,7 @@ if (!communityName) {
 }
 const communityEstablished = Number(process.env.COMMUNITY_ESTABLISHED) || undefined;
 const communityAlias = (process.env.COMMUNITY_ALIAS ?? '').trim();
-// Discord invite URL used by the "JOIN DISCORD" CTAs and the community Join card.
+// Discord invite URL used by the Join Discord buttons and the Discord band.
 const discordLink = (process.env.DISCORD_LINK ?? '').trim();
 
 // External social/community links, injected directly into the server-rendered anchors so
@@ -112,11 +107,19 @@ const twitchLink = (process.env.TWITCH_LINK ?? '').trim();
 const githubLink = (process.env.GITHUB_LINK ?? '').trim();
 const profileLinks = [discordLink, steamLink, twitchLink, githubLink].filter(Boolean);
 
-// Resource-card destinations (Player Statistics / Ban List).
+// Resource link destinations (Player statistics / Ban list).
 const statsLink = (process.env.STATS_LINK ?? '').trim();
 const bansLink = (process.env.BANS_LINK ?? '').trim();
 const statsDescription = (process.env.STATS_DESCRIPTION ?? '').trim();
 const bansDescription = (process.env.BANS_DESCRIPTION ?? '').trim();
+// Shown on the resource cards; a link that is not an absolute URL shows none.
+const linkHost = (link: string): string => {
+    try {
+        return new URL(link).host.replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+};
 
 // Canonical site origin, injected raw into sitemap.xml/robots.txt and composed as
 // `{{siteUrl}}/...` in the templates. No default: a wrong origin hands this site's pages to another.
@@ -168,9 +171,6 @@ const failConfig = (reason: string): never => {
     process.exit(1);
 };
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
-const isIcon = (name: unknown): boolean =>
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- pattern-checked first, so the path stays in public/icons/
-    isText(name) && /^[a-z0-9-]+$/.test(name) && fs.existsSync(path.join(__dirname, '..', 'public', 'icons', `${name}.svg`));
 if (config.serversHeading !== undefined && !isText(config.serversHeading)) failConfig('"serversHeading" must be a non-empty string');
 if (config.aboutHeading !== undefined && !isText(config.aboutHeading)) failConfig('"aboutHeading" must be a non-empty string');
 if (config.globalReach !== undefined && !isText(config.globalReach)) failConfig('"globalReach" must be a non-empty string');
@@ -180,21 +180,31 @@ const globalReach = config.globalReach?.trim() ?? '';
 const modes = config.modes ?? [];
 if (!Array.isArray(modes)) failConfig('"modes" must be an array');
 for (const [index, mode] of modes.entries()) {
-    if (!isText(mode.title)) failConfig(`modes[${String(index)}].title must be a non-empty string`);
-    if (!isText(mode.description)) failConfig(`modes[${String(index)}].description must be a non-empty string`);
-    if (!isIcon(mode.icon)) failConfig(`modes[${String(index)}].icon must name an icon in public/icons/ (without .svg)`);
+    const at = `modes[${String(index)}]`;
+    if (typeof mode.id !== 'string' || !/^[a-z0-9-]+$/.test(mode.id)) failConfig(`${at}.id must be lowercase letters, digits and hyphens`);
+    const first = modes.findIndex((other) => other.id === mode.id);
+    if (first !== index) failConfig(`${at}.id duplicates modes[${String(first)}].id`);
+    if (!isText(mode.title)) failConfig(`${at}.title must be a non-empty string`);
+    if (!isText(mode.description)) failConfig(`${at}.description must be a non-empty string`);
+}
+for (const [index, server] of config.servers.entries()) {
+    if (server.mode !== undefined && !modes.some((mode) => mode.id === server.mode)) failConfig(`servers[${String(index)}].mode names no mode in "modes"`);
 }
 const { joinHelp } = config;
 if (joinHelp !== undefined) {
     if (!isText(joinHelp.text)) failConfig('joinHelp.text must be a non-empty string');
     if (joinHelp.link !== undefined && (!isText(joinHelp.link.label) || !isText(joinHelp.link.url))) failConfig('joinHelp.link needs a non-empty label and url');
 }
+const moreModes = config.moreModes ?? {};
+for (const key of ['title', 'description'] as const) {
+    // eslint-disable-next-line security/detect-object-injection -- fixed key list
+    if (moreModes[key] !== undefined && !isText(moreModes[key])) failConfig(`moreModes.${key} must be a non-empty string`);
+}
 const ruleGroups = config.ruleGroups ?? [];
 if (!Array.isArray(ruleGroups)) failConfig('"ruleGroups" must be an array');
 for (const [index, group] of ruleGroups.entries()) {
     const at = `ruleGroups[${String(index)}]`;
     if (!isText(group.title)) failConfig(`${at}.title must be a non-empty string`);
-    if (group.icon !== undefined && !isIcon(group.icon)) failConfig(`${at}.icon must name an icon in public/icons/ (without .svg)`);
     if (!Array.isArray(group.rules) || group.rules.length === 0) failConfig(`${at}.rules must be a non-empty array`);
     for (const [ruleIndex, rule] of group.rules.entries()) {
         if (!isText(rule.title)) failConfig(`${at}.rules[${String(ruleIndex)}].title must be a non-empty string`);
@@ -202,39 +212,8 @@ for (const [index, group] of ruleGroups.entries()) {
     }
 }
 
-// Pre-render index.html with community branding. The values are fixed for the process
-// lifetime (the container is restarted to pick up env changes), so render once at startup.
-const escapeHtml = (value: string): string =>
-    value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-
-// The data-* attributes let script.js still render usable cards if /api/status fails.
-const serverPlaceholder = (server: ServerConfig): string => {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-conversion -- name isn't type-checked in config JSON
-    const name = escapeHtml(String(server.name ?? server.id));
-    const host = escapeHtml(server.host);
-    const port = escapeHtml(String(server.port));
-    // Same rows as the rendered card (name, address, bar), so the grid barely moves when data lands.
-    return `<div class="surface-card rounded-2xl p-4 motion-safe:animate-pulse w-full" data-name="${name}" data-host="${host}" data-port="${port}"><div class="mb-2"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">${name}</p><p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">${host}:${port}</p></div><div class="mt-4 h-4 flex items-center"><div class="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full"></div></div></div>`;
-};
-
-const modeCard = (mode: ModeConfig): string =>
-    `<div class="group space-y-1"><div class="flex justify-center mb-3"><div class="icon-chip w-11 h-11 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-6 h-6 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${mode.icon}"/></svg></div></div><h3 class="font-bold text-slate-900 dark:text-white mb-2">${escapeHtml(mode.title.trim())}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(mode.description.trim())}</p></div>`;
-
-const ruleCard = (rule: RuleConfig, index: number): string =>
-    `<div class="rule-card surface-card flex items-start gap-2 p-2.5 rounded-lg"><div class="flex-shrink-0 w-5 h-5 rounded bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-[10px] mt-0.5">${String(index + 1)}</div><div class="min-w-0 flex-1"><h4 class="text-sm font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(rule.title.trim())}</h4><p class="text-slate-600 dark:text-slate-400 text-xs mt-0.5 leading-relaxed">${escapeHtml(rule.description.trim())}</p></div></div>`;
-
-const ruleGroup = (group: RuleGroupConfig): string => {
-    const icon = group.icon ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 text-brand-600 dark:text-brand-400"><use href="/icons.svg#icon-${group.icon}"/></svg>` : '';
-    return `<div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">${icon}${escapeHtml(group.title.trim())}</h3><div class="rules-columns reveal-stagger">${group.rules.map(ruleCard).join('')}</div></div>`;
-};
-
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
-    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap font-bold text-brand-600 dark:text-brand-400 underline underline-offset-2 hover:text-brand-700 dark:hover:text-brand-300">${escapeHtml(help.link.label.trim())}</a>` : '';
+    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="inline-link">${escapeHtml(help.link.label.trim())}</a>` : '';
     return `${escapeHtml(help.text.trim())}${link}`;
 };
 
@@ -250,6 +229,40 @@ const detectLogoPath = (): string | null => {
 };
 const logoPath = detectLogoPath();
 if (logoPath) logger.info({ logoPath }, 'Custom logo detected in user-assets');
+
+const pageModes: PageMode[] = modes.map((mode) => ({
+    id: mode.id,
+    title: mode.title.trim(),
+    description: mode.description.trim(),
+    image: detectImage(userAssetsPath, `modes/${mode.id}`, [800, 1600, 2560]),
+}));
+const pageServers: PageServer[] = config.servers.map((server) => ({
+    id: server.id,
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-conversion -- name isn't type-checked in config JSON
+    name: String(server.name ?? server.id),
+    host: server.host,
+    port: server.port,
+    mode: server.mode ?? null,
+}));
+for (const mode of pageModes) {
+    if (mode.image) logger.info({ mode: mode.id, image: mode.image.src }, 'Mode image detected in user-assets');
+}
+
+const heroImage = detectHeroImage(userAssetsPath);
+if (heroImage) logger.info({ heroImage }, 'Hero image detected in user-assets');
+
+// A CSS background inside a desktop media query, so phones never request it.
+const heroArtMarkup = (): string => {
+    if (!heroImage) return '';
+    const kind = heroImage === 'svg' ? 'hero-art--svg' : `hero-art--webp${heroImage === 'webp2x' ? ' hero-art--2x' : ''}`;
+    return `<div class="hero-art ${kind}" aria-hidden="true"></div>`;
+};
+const heroPreloadMarkup = (): string => {
+    if (!heroImage) return '';
+    if (heroImage === 'svg') return '<link rel="preload" as="image" href="/hero.svg" media="(min-width: 901px)" fetchpriority="high">';
+    const srcset = heroImage === 'webp2x' ? ' imagesrcset="/hero-1600.webp 1x, /hero-2560.webp 2x"' : '';
+    return `<link rel="preload" as="image" href="/hero-1600.webp"${srcset} media="(min-width: 901px)" fetchpriority="high">`;
+};
 
 // JSON-LD structured data (Organization + WebSite) serialized from branding values and
 // injected raw via {{structuredData}} because renderBranding() HTML-escapes quotes.
@@ -277,12 +290,13 @@ const structuredData = JSON.stringify([
 
 // Content-hashed asset URLs: the hash names one exact build of the file, so the response can be
 // served immutable for a year (see setStaticCacheHeaders) and a deploy re-fetches only what changed.
+const contentHash = (bytes: string | Buffer): string => crypto.createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
 const assetHashes = new Map<string, string>();
 const assetUrl = (relativePath: string): string => {
     const filePath = path.join(__dirname, '..', 'public', relativePath);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed call sites below
     const bytes = fs.readFileSync(filePath);
-    const hash = crypto.createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
+    const hash = contentHash(bytes);
     assetHashes.set(filePath, hash);
     return `/${relativePath}?v=${hash}`;
 };
@@ -303,8 +317,10 @@ const brandingTokens = new Map<string, string>([
     ['statsLink', escapeHtml(statsLink)],
     ['bansLink', escapeHtml(bansLink)],
     ['statsDescription', escapeHtml(statsDescription)],
+    ['statsHost', escapeHtml(linkHost(statsLink))],
+    ['bansHost', escapeHtml(linkHost(bansLink))],
     ['bansDescription', escapeHtml(bansDescription)],
-    // Section flag only: the Resources section and its nav links need at least one card.
+    // Section flag only: the Resources section and its nav links need at least one link.
     ['resources', statsLink || bansLink ? 'shown' : ''],
     ['heroTagline', escapeHtml(heroTagline)],
     ['aboutParagraph1', escapeHtml(aboutParagraph1)],
@@ -314,26 +330,27 @@ const brandingTokens = new Map<string, string>([
     ['globalReach', escapeHtml(globalReach)],
     // Section flag only: a heading with no copy under it is left out, nav links included.
     ['about', aboutParagraph1 || aboutParagraph2 || globalReach ? 'shown' : ''],
-    // Icon names are pattern-checked at startup, so they need no escaping.
-    ['modeCards', modes.map(modeCard).join('')],
     ['ruleGroups', ruleGroups.map(ruleGroup).join('')],
+    // Mode titles under Servers in the phone menu.
+    ['menuModes', pageModes.map((mode) => escapeHtml(mode.title)).join(' · ')],
     ['joinHelp', joinHelp ? joinHelpMarkup(joinHelp) : ''],
     ['structuredData', structuredData],
     // Hashes are base64url over fixed filenames, so there is nothing to escape.
     ['themeInitJs', assetUrl('theme-init.js')],
     ['tailwindCss', assetUrl('tailwind.css')],
-    ['motionJs', assetUrl('lib/motion.js')],
     ['commonJs', assetUrl('common.js')],
     ['scriptJs', assetUrl('script.js')],
-    // One fixed-height placeholder per server keeps #fragment targets below the grid in place,
-    // and carries each name and address for crawlers that never run script.js.
-    ['serverSkeletons', config.servers.map(serverPlaceholder).join('')],
+    // Every name and address is in the page for crawlers and for when /api/status is down.
+    ['serverGroups', serverGroups(pageModes, pageServers, { title: moreModes.title?.trim(), description: moreModes.description?.trim() })],
+    ['heroIndex', heroIndex(pageModes, pageServers)],
+    ['heroArt', heroArtMarkup()],
+    ['heroPreload', heroPreloadMarkup()],
     // Logo tokens are trusted HTML markup (not user text), so they are injected raw. logoPath is
     // one of three fixed internal filenames, so there is nothing to escape.
-    ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500 font-black'],
+    ['logoContainerClass', logoPath ? 'has-logo' : 'bg-brand-500'],
     ['logoContainerInner', logoPath
         ? `<img src="${logoPath}" alt="">`
-        : '<svg id="crosshairIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-crosshair"/></svg>'],
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-crosshair"/></svg>'],
 ]);
 
 // {{#token}}...{{/token}} keeps its contents only when the token is non-empty. Sections are
@@ -385,20 +402,23 @@ const buildIconSprite = (): string => {
 };
 
 let iconSprite: string;
-let renderedIndexHtml: string;
-let rendered404Html: string;
+let indexTemplate: string;
+let notFoundTemplate: string;
+let renderedIndexHtml = '';
+let rendered404Html = '';
 let renderedRobotsTxt: string;
 let renderedSitemapXml: string;
 try {
     iconSprite = buildIconSprite();
-    renderedIndexHtml = renderBranding(fs.readFileSync(indexHtmlPath, 'utf-8'));
-    rendered404Html = renderBranding(fs.readFileSync(notFoundHtmlPath, 'utf-8'));
+    indexTemplate = fs.readFileSync(indexHtmlPath, 'utf-8');
+    notFoundTemplate = fs.readFileSync(notFoundHtmlPath, 'utf-8');
     renderedRobotsTxt = fs.readFileSync(robotsTxtPath, 'utf-8').replaceAll('{{siteUrl}}', () => siteUrl);
     renderedSitemapXml = fs.readFileSync(sitemapXmlPath, 'utf-8').replaceAll('{{siteUrl}}', () => siteUrl);
 } catch (error) {
     logger.fatal({ err: error }, 'Failed to read HTML template or icon sprite');
     process.exit(1);
 }
+const iconSpriteHash = contentHash(iconSprite);
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -492,8 +512,7 @@ function setStaticCacheHeaders(res: express.Response, filePath: string): void {
         res.setHeader('Cache-Control', `public, max-age=${String(IMMUTABLE_MAX_AGE)}, immutable`);
         return;
     }
-    const isVendorLibrary = filePath.includes(`${path.sep}lib${path.sep}`); // e.g. lib/motion.js
-    const maxAge = LONG_CACHE_RE.test(filePath) || isVendorLibrary ? STATIC_LONG_MAX_AGE : STATIC_SHORT_MAX_AGE;
+    const maxAge = LONG_CACHE_RE.test(filePath) ? STATIC_LONG_MAX_AGE : STATIC_SHORT_MAX_AGE;
     res.setHeader('Cache-Control', `public, max-age=${String(maxAge)}`);
 }
 
@@ -510,9 +529,12 @@ app.get(['/', '/index.html'], (req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.type('html').send(renderedIndexHtml);
 });
-// Shared icon sprite, referenced as /icons.svg#icon-<name> from both pages and the scripts.
+// Shared icon sprite. Pages link it as /icons.svg?v=<hash>#icon-<name> (see renderPages), so only
+// that URL is immutable; a bare or stale one gets the current sprite, briefly cached.
 app.get('/icons.svg', (req, res) => {
-    res.set('Cache-Control', `public, max-age=${String(STATIC_LONG_MAX_AGE)}`);
+    res.set('Cache-Control', req.query.v === iconSpriteHash
+        ? `public, max-age=${String(IMMUTABLE_MAX_AGE)}, immutable`
+        : `public, max-age=${String(STATIC_SHORT_MAX_AGE)}`);
     res.type('image/svg+xml').send(iconSprite);
 });
 // Serve the site-URL-branded robots.txt / sitemap.xml before the static mount so they win.
@@ -611,7 +633,7 @@ const queryServer = async (server: ServerConfig): Promise<ServerStatusData | nul
 
         return {
             id: server.id,
-            name: state.name || (server.name ?? server.id),
+            name: server.name ?? (state.name || server.id),
             map: state.map || 'N/A',
             players: state.players.length,
             maxplayers: state.maxplayers,
@@ -627,7 +649,7 @@ const queryServer = async (server: ServerConfig): Promise<ServerStatusData | nul
 };
 
 // GameDig should always settle, but a query that never did would hold this server's inFlight
-// slot forever and freeze its card at the last known value.
+// slot forever and freeze its row at the last known value.
 const withWatchdog = async (query: Promise<ServerStatusData | null>): Promise<ServerStatusData | null> => {
     let timer: NodeJS.Timeout | undefined;
     const watchdog = new Promise<null>((resolve) => {
@@ -679,17 +701,13 @@ const refreshServer = (server: ServerConfig): void => {
     inFlight.set(server.id, query);
 };
 
-// Live counts for the Discord card and nav CTA, from Discord's public invite endpoint. They are
+// Live counts for the Discord band and member chips, from Discord's public invite endpoint. They are
 // requested from env alone, on a timer, so nothing a client sends can shape or trigger it.
 const DISCORD_API_URL = (process.env.DISCORD_API_URL ?? '').trim() || 'https://discord.com/api/v10';
 const DISCORD_REFRESH_MS = 10 * 60_000;
 // Counts older than this are withheld, and the page falls back to its static copy.
 const DISCORD_MAX_STALE_MS = 60 * 60_000;
 
-interface DiscordCounts {
-    online: number;
-    members: number;
-}
 let discordCounts: { data: DiscordCounts; fetchedAt: number } | null = null;
 
 function resolveDiscordInviteCode(link: string): string | null {
@@ -727,10 +745,30 @@ const refreshDiscordCounts = async (inviteCode: string): Promise<void> => {
 const currentDiscordCounts = (): DiscordCounts | null =>
     discordCounts && discordCounts.fetchedAt > Date.now() - DISCORD_MAX_STALE_MS ? discordCounts.data : null;
 
+// The pages carry the counts, so they are rendered again whenever the counts may have changed.
+const renderPages = (): void => {
+    const counts = currentDiscordCounts();
+    brandingTokens.set('discordHeading', escapeHtml(discordHeading(counts)));
+    brandingTokens.set('discordLine', escapeHtml(discordLine(counts)));
+    brandingTokens.set('discordMembers', counts ? compactCount(counts.members) : '');
+    brandingTokens.set('discordCountsMissing', counts ? '' : 'yes');
+    // Templates and markup.ts write the bare /icons.svg#; the hash makes a deploy with changed icons fetch the new sprite.
+    renderedIndexHtml = renderBranding(indexTemplate).replaceAll('/icons.svg#', `/icons.svg?v=${iconSpriteHash}#`);
+    rendered404Html = renderBranding(notFoundTemplate).replaceAll('/icons.svg#', `/icons.svg?v=${iconSpriteHash}#`);
+};
+renderPages();
+
 const discordInviteCode = resolveDiscordInviteCode(discordLink);
 if (discordInviteCode) {
-    void refreshDiscordCounts(discordInviteCode);
-    setInterval(() => { void refreshDiscordCounts(discordInviteCode); }, DISCORD_REFRESH_MS).unref();
+    const refresh = async (): Promise<void> => {
+        try {
+            await refreshDiscordCounts(discordInviteCode);
+        } finally {
+            renderPages();
+        }
+    };
+    void refresh();
+    setInterval(() => { void refresh(); }, DISCORD_REFRESH_MS).unref();
 }
 
 // API Route for server status. Never blocks on a query: expired entries are served stale

@@ -1,65 +1,47 @@
-// Shared logic used by every page (homepage + 404): theme, mobile menu, custom logo,
-// icons. Loaded before each page's own script. Page-specific behaviour (server grid,
-// scroll animations, config link sets) lives in script.js.
+// Shared by every page (homepage + 404): theme toggles, phone menu, footer year.
+// Loaded before each page's own script; homepage behaviour lives in script.js.
 
 // Theme Initialization and Logic
 function initTheme() {
     const htmlClassList = document.documentElement.classList;
-    const themeToggleBtn = document.getElementById('themeToggle');
-
     const getSystemTheme = () => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const applyTheme = (theme) => { htmlClassList.toggle('dark', theme === 'dark'); };
 
-    const applyTheme = (theme) => {
-        if (theme === 'dark') {
-            htmlClassList.add('dark');
-        } else {
-            htmlClassList.remove('dark');
-        }
-    };
+    applyTheme(window.safeStorage.get('theme') || getSystemTheme());
 
-    // Initialize based on saved preference or system default
-    const storedTheme = window.safeStorage.get('theme');
-    applyTheme(storedTheme || getSystemTheme());
-
-    // Listen to system theme changes
+    // Follow the device until the visitor picks a theme.
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
         if (!window.safeStorage.get('theme')) {
             applyTheme(e.matches ? 'dark' : 'light');
         }
     });
 
-    if (!themeToggleBtn) { return; }
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const newTheme = htmlClassList.contains('dark') ? 'light' : 'dark';
+            const commit = () => {
+                window.safeStorage.set('theme', newTheme);
+                applyTheme(newTheme);
+            };
 
-    // Toggle button event overrides system preference
-    themeToggleBtn.addEventListener('click', () => {
-        const isDark = htmlClassList.contains('dark');
-        const newTheme = isDark ? 'light' : 'dark';
+            // Marks the icon box; CSS spins the icon inside it.
+            const icon = button.classList.contains('icon-btn') ? button : button.querySelector('.icon-btn');
+            icon.classList.remove('is-spinning');
+            void icon.offsetWidth;
+            icon.classList.add('is-spinning');
+            icon.addEventListener('animationend', () => { icon.classList.remove('is-spinning'); }, { once: true });
 
-        const commit = () => {
-            window.safeStorage.set('theme', newTheme);
-            applyTheme(newTheme);
-        };
-
-        // Animate (rotate) theme toggle
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduceMotion || !document.startViewTransition) {
-            commit();
-        } else {
-            const rect = themeToggleBtn.getBoundingClientRect();
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduceMotion || !document.startViewTransition) {
+                commit();
+                return;
+            }
+            const rect = button.getBoundingClientRect();
             const root = document.documentElement;
             root.style.setProperty('--vt-x', `${rect.left + rect.width / 2}px`);
             root.style.setProperty('--vt-y', `${rect.top + rect.height / 2}px`);
             document.startViewTransition(commit);
-        }
-
-        // Restart the CSS spin by clearing the class before re-adding it.
-        themeToggleBtn.classList.remove('is-spinning');
-        void themeToggleBtn.offsetWidth;
-        themeToggleBtn.classList.add('is-spinning');
-    });
-
-    themeToggleBtn.addEventListener('animationend', () => {
-        themeToggleBtn.classList.remove('is-spinning');
+        });
     });
 }
 
@@ -80,17 +62,11 @@ function initMobileMenu() {
         mobileMenu.inert = !isMenuOpen;
         document.querySelectorAll('main, footer').forEach((el) => { el.inert = isMenuOpen; });
 
-        if (isMenuOpen) {
-            mobileMenu.classList.remove('opacity-0', 'pointer-events-none');
-            mobileMenu.classList.add('is-open'); // Drives the CSS link stagger
-            document.body.classList.add('overflow-hidden'); // Prevent scrolling
-            mobileMenuBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-x"/></svg>';
-        } else {
-            mobileMenu.classList.remove('is-open');
-            mobileMenu.classList.add('opacity-0', 'pointer-events-none');
-            document.body.classList.remove('overflow-hidden'); // Restore scrolling
-            mobileMenuBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-menu"/></svg>';
-        }
+        mobileMenu.classList.toggle('is-open', isMenuOpen);
+        document.body.classList.toggle('overflow-hidden', isMenuOpen);
+        // Keep the page's hashed sprite URL; swap only the fragment.
+        const use = mobileMenuBtn.querySelector('use');
+        use.setAttribute('href', use.getAttribute('href').replace(/#.*/, isMenuOpen ? '#icon-x' : '#icon-menu'));
     };
 
     mobileMenuBtn.addEventListener('click', toggleMenu);
@@ -102,8 +78,8 @@ function initMobileMenu() {
         }
     });
 
-    // The toggle hides from Tailwind's lg breakpoint (64rem) up, so close the menu there instead of stranding it.
-    window.matchMedia('(min-width: 64rem)').addEventListener('change', (event) => {
+    // The menu button hides from 901px up, so close the menu there instead of stranding it.
+    window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => {
         if (event.matches && isMenuOpen) { toggleMenu(); }
     });
 

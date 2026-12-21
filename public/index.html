@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="system scroll-smooth">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -33,296 +33,145 @@
     <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Compiled from src/input.css (Tailwind + src/custom.css) -->
     <link rel="stylesheet" href="{{tailwindCss}}">
-    <!-- Motion.dev (self-hosted) -->
-    <script src="{{motionJs}}" defer></script>
+    {{heroPreload}}
 </head>
-<body class="bg-surface-100 dark:bg-surface-950 text-slate-800 dark:text-ink font-sans antialiased transition-colors duration-300">
+<body class="bg-page text-text font-sans antialiased">
 
-    <!-- Navigation -->
-    <nav class="fixed top-0 w-full z-50 h-16 border-b border-black/5 dark:border-white/5 bg-white/80 dark:bg-black/20 backdrop-blur-xl transition-all duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
-            <div class="flex items-center justify-between h-full">
-                <!-- Logo -->
-                <a href="#home" class="min-w-0 flex items-center space-x-3 cursor-pointer select-none">
-                    <div id="logoContainer" class="flex-shrink-0 logo-container-default rounded-lg flex items-center justify-center text-white overflow-hidden {{logoContainerClass}}">
-                        {{logoContainerInner}}
-                    </div>
-                    <span class="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white max-sm:sr-only uppercase truncate">{{communityName}}</span>
-                </a>
-                
-                <!-- Links -->
-                <div class="hidden lg:block select-none">
-                    <div class="ml-10 flex items-baseline gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
-                        <a href="#home" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-                        {{#about}}<a href="#about" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
-                        <a href="#servers" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
-                        <a href="#community" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-                        {{#resources}}<a href="#resources" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-                        {{#ruleGroups}}<a href="#rules" class="nav-link hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
-                    </div>
-                </div>
-
-                <!-- Controls -->
-                <div class="shrink-0 flex items-center space-x-4 border-l border-black/10 dark:border-white/10 pl-4 sm:pl-8">
-                    <!-- Theme Toggle -->
-                    <button id="themeToggle" aria-label="Toggle Theme" class="p-2 rounded-full bg-slate-200/50 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-white transition-colors focus:outline-none" title="Toggle Theme">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4 block dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
-                    </button>
-                    <!-- Mobile Menu Toggle -->
-                    <button id="mobileMenuBtn" aria-label="Toggle Mobile Menu" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-white/5 text-slate-800 dark:text-white transition-colors focus:outline-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-menu"/></svg>
-                    </button>
-                    <!-- CTA -->
-                    {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="hidden sm:flex items-center px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg btn-glow transition-all text-sm gap-2">
-                        <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                        <span id="discord-members" class="discord-members" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3 h-3"><use href="/icons.svg#icon-users"/></svg><span></span><span class="sr-only"> members</span></span>
-                    </a>{{/discordLink}}
-                </div>
+    <nav class="navbar" aria-label="Main">
+        <div class="wrap topnav">
+            <a href="#home" class="brand display">
+                <span id="logoContainer" class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
+                <span class="truncate">{{communityName}}</span>
+            </a>
+            <div class="desk-links">
+                <a href="#servers" class="nav-link">Servers</a>
+                {{#about}}<a href="#about" class="nav-link">About</a>{{/about}}
+                {{#resources}}<a href="#resources" class="nav-link">Resources</a>{{/resources}}
+                {{#ruleGroups}}<a href="#rules" class="nav-link">Rules</a>{{/ruleGroups}}
+            </div>
+            <div class="nav-right">
+                <button type="button" data-theme-toggle class="icon-btn theme-desk" aria-label="Toggle theme">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+                </button>
+                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
+                </a>{{/discordLink}}
+                <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileMenu">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-menu"/></svg>
+                </button>
             </div>
         </div>
-        <div class="nav-progress" aria-hidden="true"></div>
     </nav>
 
-    <!-- Mobile Menu Overlay -->
-    <div id="mobileMenu" inert class="fixed inset-0 z-40 bg-surface-100/95 dark:bg-surface-950/95 backdrop-blur-xl flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="flex flex-col items-center gap-8 text-xl font-bold tracking-tight font-display">
-            <a href="#home" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Home</a>
-            {{#about}}<a href="#about" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">About</a>{{/about}}
-            <a href="#servers" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Servers</a>
-            <a href="#community" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Community</a>
-            {{#resources}}<a href="#resources" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Resources</a>{{/resources}}
-            {{#ruleGroups}}<a href="#rules" class="mobile-link text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-white transition-colors">Rules</a>{{/ruleGroups}}
-            {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link mt-4 px-8 py-3 bg-brand-600 text-white rounded-lg btn-glow flex items-center gap-2">
-                <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-            </a>{{/discordLink}}
-        </div>
+    <div id="mobileMenu" inert>
+        <ul class="menu-links display">
+            <li><a href="#servers" class="mobile-link">Servers{{#menuModes}}<small>{{menuModes}}</small>{{/menuModes}}</a></li>
+            {{#about}}<li><a href="#about" class="mobile-link">About</a></li>{{/about}}
+            {{#resources}}<li><a href="#resources" class="mobile-link">Resources</a></li>{{/resources}}
+            {{#ruleGroups}}<li><a href="#rules" class="mobile-link">Rules</a></li>{{/ruleGroups}}
+        </ul>
+        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link btn btn-primary mt-7">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
+        </a>{{/discordLink}}
+        <button type="button" data-theme-toggle class="menu-theme">
+            <span class="icon-btn" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+            </span>
+            <span class="hidden dark:inline">Switch to light theme</span><span class="dark:hidden">Switch to dark theme</span>
+        </button>
     </div>
 
     <main>
-    <!-- Hero Section -->
-    <header id="home" class="relative pt-32 pb-20 lg:pt-40 lg:pb-32 overflow-hidden flex flex-col justify-center min-h-svh">
-        <!-- Layered background: structural grid + brand mesh glow + film grain.
-             The mesh is nested one level so #hero-glow keeps its scroll-linked
-             parallax while the inner layer breathes on its own timeline. -->
-        <div id="hero-bg" class="absolute inset-0 z-0 select-none pointer-events-none">
-            <div class="absolute inset-0 bg-grid"></div>
-            <div id="hero-glow" class="absolute inset-0">
-                <div class="brand-glow glow-intro"></div>
+    <header id="home" class="hero-shell">
+        {{heroArt}}
+        <div class="wrap hero">
+            <div>
+                <h1 class="display hero-title">{{communityName}}</h1>
+                <div class="hero-rest">
+                    {{#heroTagline}}<p class="tag">{{heroTagline}}</p>{{/heroTagline}}
+                    <div class="actions">
+                        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
+                        </a>{{/discordLink}}
+                        <a href="#servers" class="btn btn-secondary">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>Browse the servers
+                        </a>
+                    </div>
+                </div>
             </div>
-            <div class="grain"></div>
-        </div>
-
-        <div id="hero-content" class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
-            <h1 id="hero-title" class="font-display text-[clamp(2.5rem,12vw,4.5rem)] md:text-8xl font-bold leading-[0.95] tracking-tight text-slate-900 dark:text-white mb-6 w-full min-w-0 wrap-anywhere">
-                <span class="reveal-line"><span class="reveal-word">Welcome to</span></span>
-                <br>
-                <span class="reveal-line"><span class="reveal-word text-transparent bg-clip-text bg-gradient-to-r from-brand-500 to-accent-500 dark:from-brand-400 dark:to-accent-400">{{communityName}}</span></span>
-            </h1>
-            {{#heroTagline}}<p class="mt-4 max-w-lg text-lg text-slate-600 dark:text-slate-400 mx-auto mb-10 leading-relaxed hero-rest">
-                {{heroTagline}}
-            </p>{{/heroTagline}}
-            <div class="flex flex-col sm:flex-row justify-center gap-4 hero-rest">
-                <a href="#servers" class="px-8 py-3 bg-white dark:bg-brand-500/15 hover:bg-brand-50 dark:hover:bg-brand-500/25 border border-brand-500 dark:border-brand-400/70 text-brand-700 dark:text-white font-bold rounded-lg btn-glow transition-all flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> VIEW SERVERS
-                </a>
-                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="px-8 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg btn-glow transition-all flex items-center justify-center gap-2">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                </a>{{/discordLink}}
-            </div>
+            {{heroIndex}}
         </div>
     </header>
 
-    {{#about}}<!-- About Section -->
-    <section id="about" class="py-24 seam-top seam-bottom bg-surface-200 dark:bg-surface-900 ambient transition-colors duration-300">
-        <div class="bg-grid-soft"></div>
-        <div class="glow glow--about"></div>
-        <div class="grain"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div id="about-text" class="grid md:grid-cols-2 gap-6 md:gap-16 reveal reveal--left">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">{{aboutHeading}}</h2>
-                <div class="space-y-4">
-                    {{#aboutParagraph1}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{aboutParagraph1}}
-                    </p>{{/aboutParagraph1}}
-                    {{#aboutParagraph2}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{aboutParagraph2}}
-                    </p>{{/aboutParagraph2}}
-                    {{#globalReach}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {{globalReach}}
-                    </p>{{/globalReach}}
+    {{#discordLink}}<section id="discord" class="band" aria-labelledby="discord-heading">
+        <div class="wrap band-inner">
+            <h2 id="discord-heading" class="display">{{discordHeading}}</h2>
+            <div>
+                <p id="discord-line">{{discordLine}}</p>
+                <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="btn btn-light">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord
+                </a>
+                <div class="elsewhere">
+                    {{#steamLink}}<a id="link-steam-band" href="{{steamLink}}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg>Steam group</a>{{/steamLink}}
+                    {{#twitchLink}}<a id="link-twitch-band" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg>Twitch</a>{{/twitchLink}}
                 </div>
+            </div>
+        </div>
+    </section>{{/discordLink}}
+
+    <section id="servers" class="wrap section">
+        <div class="head">
+            <h2 class="display">{{serversHeading}}</h2>
+            <p id="server-status" role="status" class="status"><span class="status-dot status-dot--stale"></span><span class="status-text">Checking</span><span class="status-age" aria-hidden="true"></span></p>
+        </div>
+        {{#joinHelp}}<p class="howto"><b>How to join:</b> {{joinHelp}}</p>{{/joinHelp}}
+        {{serverGroups}}
+        <p id="copy-status" role="status" class="sr-only"></p>
+    </section>
+
+    {{#about}}<section id="about" class="wrap section">
+        <div class="about">
+            <h2 class="display">{{aboutHeading}}</h2>
+            <div>
+                {{#aboutParagraph1}}<p>{{aboutParagraph1}}</p>{{/aboutParagraph1}}
+                {{#aboutParagraph2}}<p>{{aboutParagraph2}}</p>{{/aboutParagraph2}}
+                {{#globalReach}}<p>{{globalReach}}</p>{{/globalReach}}
             </div>
         </div>
     </section>{{/about}}
 
-    <!-- Servers Section -->
-    <section id="servers" class="py-24 ambient transition-colors duration-300">
-        <div class="bg-grid-soft"></div>
-        <div class="glow glow--servers"></div>
-        <div class="grain"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="flex justify-between items-end mb-16 reveal" id="servers-header">
-                <div>
-                    <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">{{serversHeading}}</h2>
-                    {{#joinHelp}}<p class="mt-3 max-w-2xl text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{{joinHelp}}</p>{{/joinHelp}}
-                </div>
-                <div id="live-indicator" role="status" class="hidden sm:block text-slate-600 dark:text-slate-400 text-sm font-mono uppercase whitespace-nowrap">
-                    <span class="status-dot status-dot--stale"></span><span class="live-label">Checking</span><span class="live-age" aria-hidden="true"></span>
-                </div>
-            </div>
-
-            <!-- Server Grid -->
-            <div id="server-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4" aria-busy="true">
-                {{serverSkeletons}}
-            </div>
-            <p id="copy-status" role="status" class="sr-only"></p>
-
-            {{#modeCards}}<div class="mt-16 surface-card rounded-2xl p-8">
-                <div class="grid sm:grid-cols-3 lg:grid-cols-5 gap-8 text-center reveal-stagger" id="modes-grid">
-                    {{modeCards}}
-                </div>
-            </div>{{/modeCards}}
-        </div>
-    </section>
-
-    <!-- Community Section -->
-    <section id="community" class="py-24 seam-top seam-bottom bg-surface-50 dark:bg-surface-900 ambient transition-colors duration-300">
-        <div class="glow glow--community"></div>
-        <div class="grain"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid lg:grid-cols-2 gap-16 items-center">
-                <div id="community-text" class="space-y-6 reveal reveal--left">
-                    <div>
-                        <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">THE HEART OF<br>THE COMMUNITY.</h2>
-                    </div>
-                    {{#discordLink}}<p class="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Our Discord is our primary hub. It's the best place to find a squad, hang out, and be a part of the community.
-                    </p>{{/discordLink}}
-                    <div class="grid grid-cols-2 gap-4 pt-4">
-                        {{#steamLink}}<a id="link-steam-community" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="surface-card card-hover group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors"><title>Steam</title><use href="/icons.svg#icon-steam"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">Steam Group</span>
-                        </a>{{/steamLink}}
-                        {{#twitchLink}}<a id="link-twitch-community" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="surface-card card-hover group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 icon-twitch"><title>Twitch</title><use href="/icons.svg#icon-twitch"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">Twitch</span>
-                        </a>{{/twitchLink}}
-                        {{#githubLink}}<a id="link-github-community" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="surface-card card-hover group flex items-center space-x-3 p-4 rounded-xl">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors"><title>GitHub</title><use href="/icons.svg#icon-github"/></svg>
-                            <span class="font-bold text-slate-900 dark:text-white text-sm">GitHub</span>
-                        </a>{{/githubLink}}
-                    </div>
-                </div>
-                
-                {{#discordLink}}<div id="discord-widget" class="flex justify-center lg:justify-end reveal reveal--scale">
-                  <div id="discord-card" class="relative isolate w-full max-w-[350px]">
-                    <div class="aurora"></div>
-                    <div class="surface-card flex flex-col items-center text-center gap-6 p-10 rounded-2xl">
-                        <div class="w-16 h-16 rounded-2xl bg-brand-500/10 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 icon-discord"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg>
-                        </div>
-                        <div class="space-y-2">
-                            <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white tracking-tight">JOIN THE CONVERSATION</h3>
-                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed"><span id="discord-counts">Hundreds of members online.</span> Find a squad, hang out, and jump into the action on our Discord.</p>
-                        </div>
-                        <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg btn-glow transition-all">
-                            <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-discord align-bottom"><title>Discord</title><use href="/icons.svg#icon-discord"/></svg> JOIN DISCORD
-                        </a>
-                    </div>
-                  </div>
-                </div>{{/discordLink}}
-            </div>
-        </div>
-    </section>
-
-    {{#resources}}<!-- Resources Section -->
-    <section id="resources" class="py-24 bg-surface-200 dark:bg-surface-950 ambient transition-colors duration-300">
-        <div class="glow glow--resources"></div>
-        <div class="grain"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="text-center mb-16 reveal" id="resources-header">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">RESOURCES</h2>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto reveal-stagger" id="resources-grid">
-                <!-- Stats Card -->
-                {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" class="group surface-card card-hover p-8 rounded-2xl" id="resource-stats-card">
-                    <div class="icon-chip w-14 h-14 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-6 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-600 dark:text-brand-400 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-bar-chart-2"/></svg>
-                    </div>
-                    <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Player Statistics</h3>
-                    {{#statsDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{statsDescription}}</p>{{/statsDescription}}
-                    <div class="mt-6 flex items-center gap-2 text-brand-600 dark:text-brand-400 font-bold text-sm group-hover:gap-3 transition-all">
-                        View Stats
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
-                    </div>
-                </a>{{/statsLink}}
-
-                <!-- Bans Card -->
-                {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" class="group surface-card card-hover p-8 rounded-2xl" id="resource-bans-card">
-                    <div class="icon-chip w-14 h-14 bg-brand-100 dark:bg-brand-500/10 rounded-xl flex items-center justify-center mb-6 group-hover:bg-brand-600 dark:group-hover:bg-brand-500 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="text-brand-700 dark:text-brand-300 group-hover:text-white dark:group-hover:text-white w-7 h-7"><use href="/icons.svg#icon-shield-alert"/></svg>
-                    </div>
-                    <h3 class="font-display text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">Ban List</h3>
-                    {{#bansDescription}}<p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{{bansDescription}}</p>{{/bansDescription}}
-                    <div class="mt-6 flex items-center gap-2 text-brand-700 dark:text-brand-300 font-bold text-sm group-hover:gap-3 transition-all">
-                        View Bans
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4"><use href="/icons.svg#icon-arrow-right"/></svg>
-                    </div>
-                </a>{{/bansLink}}
-            </div>
+    {{#resources}}<section id="resources" class="wrap section">
+        <h2 class="sr-only">Resources</h2>
+        <div class="res">
+            {{#statsLink}}<a href="{{statsLink}}" target="_blank" rel="noopener noreferrer" id="resource-stats-card"><span class="res-body"><h3>Player statistics</h3>{{#statsDescription}}<p>{{statsDescription}}</p>{{/statsDescription}}</span><span class="res-foot"><span class="res-host">{{statsHost}}</span><span class="res-open" aria-hidden="true">Open<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><use href="/icons.svg#icon-arrow-up-right"/></svg></span></span></a>{{/statsLink}}
+            {{#bansLink}}<a href="{{bansLink}}" target="_blank" rel="noopener noreferrer" id="resource-bans-card"><span class="res-body"><h3>Ban list</h3>{{#bansDescription}}<p>{{bansDescription}}</p>{{/bansDescription}}</span><span class="res-foot"><span class="res-host">{{bansHost}}</span><span class="res-open" aria-hidden="true">Open<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><use href="/icons.svg#icon-arrow-up-right"/></svg></span></span></a>{{/bansLink}}
         </div>
     </section>{{/resources}}
 
-    {{#ruleGroups}}<!-- Rules Section -->
-    <section id="rules" class="py-20 seam-top bg-surface-100 dark:bg-surface-900 ambient transition-colors duration-300">
-        <div class="glow glow--rules"></div>
-        <div class="grain"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="text-center max-w-3xl mx-auto mb-12">
-                <h2 class="font-display text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-4">COMMUNITY RULES</h2>
-                <p class="text-base text-slate-600 dark:text-slate-400">
-                    {{communityName}} is built on mutual respect. We strive to maintain a safe and enjoyable environment for everyone.
-                </p>
-            </div>
-            
-            <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
-                {{ruleGroups}}
-            </div>
-            
-            {{#discordLink}}<div class="mt-10 text-center">
-                <a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="surface-card card-hover inline-flex items-center space-x-2 text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-xs px-4 py-2 rounded-full">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-3.5 h-3.5"><use href="/icons.svg#icon-flag"/></svg>
-                    <span>See something wrong? File a report on Discord.</span>
-                </a>
-            </div>{{/discordLink}}
-        </div>
+    {{#ruleGroups}}<section id="rules" class="wrap section">
+        <div class="head"><h2 class="display">Community rules</h2></div>
+        <p class="rules-intro">{{communityName}} is built on mutual respect. We strive to maintain a safe and enjoyable environment for everyone.</p>
+        <div class="rules">{{ruleGroups}}</div>
+        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="report"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-flag"/></svg>See something wrong? File a report on Discord.</a>{{/discordLink}}
     </section>{{/ruleGroups}}
     </main>
 
-    <!-- Footer -->
-    <footer class="h-16 seam-top bg-surface-200 dark:bg-surface-950 flex items-center justify-between px-8 ambient z-20 transition-colors duration-300">
-        <div class="glow glow--footer"></div>
-
-        <div class="flex gap-4 max-w-7xl mx-auto w-full justify-between items-center sm:px-6 lg:px-8 relative z-10">
-            <div class="flex gap-4 footer-icons-container">
-                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="steam">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10"><title>Steam</title><use href="/icons.svg#icon-steam"/></svg>
-                </a>{{/steamLink}}
-                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="twitch">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10 icon-twitch"><title>Twitch</title><use href="/icons.svg#icon-twitch"/></svg>
-                </a>{{/twitchLink}}
-                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="footer-icon relative flex items-center justify-center w-8 h-8 rounded-full" data-brand="github">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 relative z-10"><title>GitHub</title><use href="/icons.svg#icon-github"/></svg>
-                </a>{{/githubLink}}
+    <footer class="site-footer">
+        <div class="wrap footer-inner">
+            <a href="#home" class="brand display">
+                <span class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
+                <span class="truncate">{{communityName}}</span>
+            </a>
+            <div class="foot-links">
+                {{#discordLink}}<a id="link-discord-footer" href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Discord"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg></a>{{/discordLink}}
+                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Steam group"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg></a>{{/steamLink}}
+                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Twitch"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg></a>{{/twitchLink}}
+                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="GitHub"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-github"/></svg></a>{{/githubLink}}
             </div>
-            <div class="text-xs sm:text-base truncate pl-4">© <span id="year"></span> {{communityName}}</div>
+            <span class="copyright">© <span id="year"></span> {{communityName}}</span>
+            <a href="#home" class="totop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-up"/></svg>Back to top</a>
         </div>
     </footer>
 

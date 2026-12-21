@@ -19,17 +19,11 @@
     src: url("/fonts/space-grotesk.woff2") format("woff2");
 }
 
-/* Brand-derived accents, so recolouring --color-brand-500 recolours the site. */
-:root {
-    --brand-border: color-mix(in oklab, var(--color-brand-500) 50%, transparent);
-    --brand-border-dark: color-mix(in oklab, var(--color-brand-400) 45%, transparent);
-    --brand-shadow: color-mix(in oklab, var(--color-brand-500) 40%, transparent);
-    --brand-shadow-strong: color-mix(in oklab, var(--color-brand-500) 55%, transparent);
-    --accent-shadow: color-mix(in oklab, var(--color-accent-500) 35%, transparent);
-}
-
 html {
     scroll-behavior: smooth;
+    /* Anchored sections land below the sticky nav. */
+    scroll-padding-top: 64px;
+    scrollbar-color: var(--accent) transparent;
 }
 
 body {
@@ -45,49 +39,6 @@ p {
     text-wrap: pretty;
 }
 
-a:focus-visible,
-button:focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 3px;
-}
-
-.dark a:focus-visible,
-.dark button:focus-visible {
-    outline-color: var(--color-accent-400);
-}
-
-/* Stops card widths jittering while the player count animates upward. */
-.player-count {
-    font-variant-numeric: tabular-nums;
-}
-
-/* Logo container default size (CSP-compliant alternative to inline styles) */
-.logo-container-default {
-    height: 40px;
-    width: 40px;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-}
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-::-webkit-scrollbar-thumb {
-    background: var(--color-brand-600);
-    border-radius: 4px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-    background: var(--color-brand-700);
-}
-
-@keyframes ping-green {
-    from { transform: scale(1); opacity: 0.7; }
-    to { transform: scale(2.5); opacity: 0; }
-}
-
 .status-dot {
     position: relative;
     display: inline-block;
@@ -98,190 +49,335 @@ button:focus-visible {
     background-color: var(--color-live-500);
     border-radius: 9999px;
     margin-right: 6px;
-}
-
-.status-dot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background-color: var(--color-live-500);
-    opacity: 0;
+    vertical-align: 1px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .status-dot::after {
-        animation: ping-green 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+    /* Pulses while the dot is green; stale or all-offline stops it. */
+    .status-dot:not(.status-dot--stale)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-color: var(--color-live-500);
+        pointer-events: none;
+        animation: ping-green 2s cubic-bezier(0, 0, 0.2, 1) infinite;
     }
+
+    /* The icon turns; its button stays put. */
+    .is-spinning svg { animation: toggle-spin 0.3s ease; }
 }
 
-/* No successful poll in a while: drop the live green and the ping, match the muted label. */
+/* Expands over the first half, then rests: one pulse every 2 s. */
+@keyframes ping-green {
+    from { transform: scale(1); opacity: 0.7; }
+    50%, to { transform: scale(2.5); opacity: 0; }
+}
+
+@keyframes toggle-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* No successful poll in a while: drop the live green, match the muted label. */
 .status-dot--stale {
     background-color: currentColor;
 }
 
-.status-dot--stale::after {
-    animation: none;
+[hidden] {
+    display: none !important;
 }
 
-/* Footer icon container background */
-.footer-icons-container {
-    background-color: color-mix(in oklab, var(--color-brand-700) 7%, transparent);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    border-radius: 9999px;
-    padding: 0.25rem 0.75rem;
+/* Theme colours. Text blues step down two shades in light mode to keep 4.5:1. */
+:root {
+    --page: #f2f6fa;
+    --panel: #ffffff;
+    --well: #e6edf5;
+    --line: rgb(42 93 121 / 0.16);
+    --text: #0f172a;
+    --soft: #334155;
+    --muted: #475569;
+    --link: #2a5d79;
+    --accent: #357192;
+    --page-rgb: 242 246 250;
+    color-scheme: light;
 }
 
-.dark .footer-icons-container {
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+.dark {
+    --page: #08090b;
+    --panel: #0e1117;
+    --well: #131821;
+    --line: rgb(143 189 214 / 0.16);
+    --text: #eef3f7;
+    --soft: #c3ced9;
+    --muted: #94a3b8;
+    --link: #8fbdd6;
+    --accent: #63a2c4;
+    --page-rgb: 8 9 11;
+    color-scheme: dark;
 }
 
-/* Footer icon hover effects with colored background */
-.footer-icon {
-    transition: background-color 0.3s ease;
-    --bg-color: transparent;
+::selection {
+    background: var(--color-brand-500);
+    color: #fff;
 }
 
-.footer-icon:hover {
-    background-color: var(--bg-color);
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
 }
 
-/* Light mode: subtle dark backgrounds */
-.footer-icon[data-brand="steam"] {
-    --bg-color: rgba(23, 25, 42, 0.1);
-}
-.footer-icon[data-brand="twitch"] {
-    --bg-color: rgba(145, 70, 255, 0.1);
-}
-.footer-icon[data-brand="github"] {
-    --bg-color: rgba(36, 41, 46, 0.1);
+.wrap {
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: clamp(20px, 4.5vw, 64px);
 }
 
-/* Dark mode: brighter backgrounds for visibility */
-.dark .footer-icon[data-brand="steam"] {
-    --bg-color: rgba(138, 170, 221, 0.2);
-}
-.dark .footer-icon[data-brand="twitch"] {
-    --bg-color: rgba(145, 70, 255, 0.2);
-}
-.dark .footer-icon[data-brand="github"] {
-    --bg-color: rgba(241, 245, 249, 0.15);
+.display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
 }
 
-/* Invert Steam and GitHub icons for dark mode (like their websites) */
-.dark .footer-icon[data-brand="steam"] svg {
-    filter: invert(1) brightness(0.6);
-}
-.dark .footer-icon[data-brand="github"] svg {
-    filter: invert(1) brightness(0.8);
-}
-
-/* Invert Steam and GitHub community icons for dark mode */
-.dark #link-steam-community svg {
-    filter: invert(1) brightness(0.6);
-}
-.dark #link-github-community svg {
-    filter: invert(1) brightness(0.8);
-}
-
-/* Brand icon colors (CSP-compliant alternative to inline styles) */
-.icon-twitch {
-    color: #9146FF;
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 58px;
+    padding: 0 28px;
+    font-weight: 700;
+    font-size: 17px;
+    border-radius: 8px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.icon-discord {
-    color: currentColor;
+.btn svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
 }
 
-/* Discord icons on the brand CTA should always be white */
-.icon-discord.bg-brand-600,
-a.bg-brand-600 .icon-discord {
-    color: #FFFFFF;
-}
+.btn-primary { background: var(--color-brand-600); color: #fff; }
+.btn-primary:hover { background: var(--color-brand-700); }
+.btn-secondary { border: 1.5px solid var(--accent); color: var(--text); background: rgb(var(--page-rgb) / 0.4); }
+.btn-secondary:hover { background: color-mix(in srgb, var(--accent) 22%, rgb(var(--page-rgb) / 0.6)); }
+.btn-light { background: #fff; color: var(--color-brand-700); }
+.btn-light:hover { background: var(--color-brand-50); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.35); }
 
-/* Player bar width via CSS custom property (CSP-compliant) */
-.server-bar {
-    width: var(--bar-width, 0%);
-}
-
-.server-card--online .server-bar {
-    box-shadow: 0 0 8px color-mix(in oklab, var(--color-live-400) 60%, transparent);
-}
-
-/* Animate filled server player bar */
+/* The glow marks only the join and connect actions. */
+.btn-primary:hover,
+.nav-cta:hover,
+.row-connect:hover,
+.is-populated .row-connect:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 30%, transparent); }
 
 @media (prefers-reduced-motion: no-preference) {
-    .server-card--online .server-bar {
-        overflow: hidden;
+    :is(.btn, .nav-cta, .row-connect, .icon-btn, .copy-ip, .res a):active { transform: translateY(1px); }
+}
+
+@media (max-width: 900px) {
+    .btn { width: 100%; }
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgb(0 0 0 / 0.25);
+}
+
+.chip svg { width: 14px; height: 14px; }
+.btn .chip { font-size: 13px; }
+
+.icon-btn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover { background: var(--well); border-color: var(--accent); }
+.icon-btn svg { width: 20px; height: 20px; }
+
+/* Nav */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--page);
+    border-bottom: 1px solid var(--line);
+}
+
+.topnav {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+}
+
+.desk-links {
+    display: flex;
+    gap: 32px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.nav-link:hover,
+.nav-link[aria-current] { color: var(--text); }
+
+.nav-link[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 8px;
+}
+
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    background: var(--color-brand-600);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 6px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nav-cta:hover { background: var(--color-brand-700); }
+.nav-cta > svg { width: 20px; height: 20px; flex: none; }
+
+@media (min-width: 901px) {
+    #mobileMenuBtn { display: none; }
+}
+
+@media (max-width: 900px) {
+    .theme-desk,
+    .desk-links,
+    .nav-cta .chip,
+    .nav-cta-text { display: none; }
+
+    .nav-cta {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        justify-content: center;
     }
-
-    .server-card--online .server-bar::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        width: 70%;
-        pointer-events: none;
-        background: linear-gradient(to right,
-            transparent,
-            rgba(255, 255, 255, 0.75),
-            transparent);
-        animation: bar-sheen 2.4s ease-in-out infinite;
-    }
 }
 
-@keyframes bar-sheen {
-    from { translate: -110%; }
-    to { translate: 210%; }
+/* Phone menu: a solid panel under the nav. */
+#mobileMenu {
+    position: fixed;
+    inset: 64px 0 0;
+    z-index: 40;
+    overflow-y: auto;
+    background: var(--page);
+    padding: 8px clamp(20px, 4.5vw, 64px) 32px;
+    display: flex;
+    flex-direction: column;
 }
 
-/* Offline servers recede so live ones draw the eye. */
-.server-card--offline {
-    opacity: 0.72;
-    filter: saturate(0.5);
+#mobileMenu:not(.is-open) { display: none; }
+
+.menu-links a {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 34px;
+    line-height: 1.1;
 }
 
-.server-card--offline:hover {
-    opacity: 1;
+.menu-links small {
+    display: block;
+    margin-top: 4px;
+    font: 600 14px/1.4 var(--font-sans);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--link);
+}
+
+.menu-theme {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--soft);
+    cursor: pointer;
+    text-align: left;
+}
+
+/* Footer */
+.site-footer {
+    margin-top: clamp(72px, 11vh, 128px);
+    border-top: 1px solid var(--line);
+}
+
+.footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 32px;
+}
+
+.foot-links { display: flex; gap: 10px; }
+.foot-links a { color: var(--soft); }
+.copyright { font-size: 14px; color: var(--muted); }
+
+.totop {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--soft);
+}
+
+.totop:hover { color: var(--text); }
+.totop svg { width: 16px; height: 16px; }
+
+@media (max-width: 900px) {
+    .footer-inner { flex-direction: column; align-items: flex-start; }
 }
 
 /* Mobile menu overflow lock */
 .overflow-hidden {
     overflow: hidden;
-}
-
-/* Mobile menu links rise in when the menu opens. Scoped to no-preference so
-   reduced-motion users get them plainly visible rather than at opacity 0. */
-@media (prefers-reduced-motion: no-preference) {
-    #mobileMenu .mobile-link {
-        opacity: 0;
-        transform: translateY(20px);
-        transition: opacity 0.4s ease, transform 0.4s ease;
-    }
-
-    #mobileMenu.is-open .mobile-link {
-        opacity: 1;
-        transform: none;
-    }
-
-    #mobileMenu.is-open .mobile-link:nth-child(2) { transition-delay: 0.1s; }
-    #mobileMenu.is-open .mobile-link:nth-child(3) { transition-delay: 0.2s; }
-    #mobileMenu.is-open .mobile-link:nth-child(4) { transition-delay: 0.3s; }
-    #mobileMenu.is-open .mobile-link:nth-child(5) { transition-delay: 0.4s; }
-    #mobileMenu.is-open .mobile-link:nth-child(6) { transition-delay: 0.5s; }
-    #mobileMenu.is-open .mobile-link:nth-child(7) { transition-delay: 0.6s; }
-
-    #themeToggle.is-spinning {
-        animation: toggle-spin 0.3s ease;
-    }
-}
-
-/* Animate (spin) theme toggle  */
-
-@keyframes toggle-spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -306,612 +402,493 @@ a.bg-brand-600 .icon-discord {
     to { clip-path: circle(150% at var(--vt-x, 50%) var(--vt-y, 50%)); }
 }
 
-/* Rule card hover animation */
-.rule-card {
-    transform-origin: center center;
-    z-index: 1;
+/* Logo: the white half needs a dark tile on a light page. */
+.brand-mark {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    color: #fff;
 }
 
-.rule-card {
-    transition: translate 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.25s ease,
-                border-color 0.25s ease;
+.brand-mark.has-logo { background: #08090b; padding: 4px 7px; }
+.dark .brand-mark.has-logo { background: transparent; padding: 3px 7px; }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Sections */
+.section { margin-top: clamp(72px, 11vh, 128px); }
+
+.head {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 32px;
+    margin-bottom: 20px;
 }
 
-.rule-card:hover {
-    border-color: var(--brand-border);
+.head h2 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.95; }
+
+.status {
+    flex: 1;
+    text-align: right;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
 }
 
-.dark .rule-card:hover {
-    border-color: var(--brand-border-dark);
+.status-age { font-variant-numeric: tabular-nums; }
+
+/* Right-aligned on desktop: a fixed-width age keeps the line still as it counts. */
+@media (min-width: 901px) {
+    .status-age { display: inline-block; min-width: 16ch; text-align: left; white-space: pre; }
+}
+
+.howto {
+    max-width: 76ch;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--muted);
+    margin-bottom: 40px;
+}
+
+.howto b { color: var(--soft); font-weight: 700; }
+
+.inline-link {
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--link);
+    border-bottom: 1px solid color-mix(in srgb, var(--link) 40%, transparent);
+}
+
+.inline-link:hover { border-bottom-color: var(--link); }
+
+/* Server groups: an image panel beside the rows of its mode. */
+.group {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--panel);
+    margin-bottom: 24px;
+}
+
+.group--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.group--flip .shot { order: 2; }
+.group--plain { grid-template-columns: minmax(0, 1fr); }
+
+/* Sized by its caption plus a strip of image, and stretched to the rows beside it. */
+.shot { position: relative; display: flex; align-items: flex-end; background: #08090b; }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Fixed dark scrim: the caption sits on the image in both themes. */
+.shot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgb(8 9 11 / 0.95) 0%, rgb(8 9 11 / 0.7) 35%, rgb(8 9 11 / 0) 75%);
+}
+
+.cap { position: relative; z-index: 1; margin: 96px 28px 24px; color: #eef3f7; }
+.cap p { margin-top: 10px; font-size: 15px; line-height: 1.5; color: #c3ced9; }
+
+.mode-word { display: block; font-size: clamp(40px, 4.6vw, 68px); line-height: 0.9; }
+.cap .mode-word { font-size: clamp(48px, 5vw, 76px); }
+.group--flip .cap .mode-word { color: var(--color-brand-400); }
+
+.label {
+    padding: 28px;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.label .mode-word { font-size: clamp(36px, 3.6vw, 52px); }
+.label p { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+.rows { padding: 12px 32px; display: flex; flex-direction: column; justify-content: center; }
+
+.server-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px auto;
+    gap: 20px;
+    align-items: center;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+}
+
+.server-row:first-child { border-top: 0; }
+.row-name { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+/* Always one line, so a map arriving never changes the row's height. */
+.row-meta { margin-top: 5px; display: flex; gap: 14px; align-items: center; min-width: 0; height: 20px; line-height: 20px; }
+.row-map { min-width: 0; font-size: 14px; font-weight: 600; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-map:empty { display: none; }
+.row-addr { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.row-players {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.is-populated .row-players { font-weight: 700; color: var(--text); }
+
+/* Green for every online server, red for offline; none while checking. */
+[data-state="online"] .row-players::before,
+[data-state="offline"] .row-players::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-live-500);
+}
+
+[data-state="offline"] .row-players::before { background: var(--color-down-500); }
+
+.row-ctl { display: flex; gap: 8px; }
+
+.row-connect {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--color-brand-500);
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.row-connect svg { width: 14px; height: 14px; transition: transform 0.15s ease; }
+
+.is-populated .row-connect { background: var(--color-brand-600); border-color: var(--color-brand-600); color: #fff; }
+
+/* Fills with the brand colour so the hover reads on either theme. */
+.row-connect:hover,
+.is-populated .row-connect:hover {
+    background: var(--color-brand-700);
+    border-color: var(--color-brand-700);
+    color: #fff;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .rule-card:hover {
-        translate: 0 -5px;
-        box-shadow: 0 10px 26px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    .row-connect:hover svg { transform: translateX(3px) scale(1.15); }
+}
+
+.copy-ip {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.copy-ip:hover { color: var(--text); background: var(--well); border-color: var(--accent); }
+.copy-ip.is-copied { color: var(--color-live-500); }
+.copy-ip svg { width: 16px; height: 16px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .rows-ready .row-map,
+    .rows-ready .row-players {
+        animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
-
-    .dark .rule-card:hover {
-        box-shadow: 0 10px 26px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
 }
 
-/* Layered hero / section backgrounds */
-
-/* Soft mesh-gradient glow. Subtle in light mode, richer against the near-black
-   dark surface. The lower source is the accent, so the mesh shifts hue across
-   the hero rather than being one blue at three strengths. */
-.brand-glow {
-    background:
-        radial-gradient(55% 50% at 18% 0%, color-mix(in oklab, var(--color-brand-500) 15%, transparent), transparent 70%),
-        radial-gradient(45% 45% at 85% 15%, color-mix(in oklab, var(--color-brand-400) 11%, transparent), transparent 70%),
-        radial-gradient(40% 45% at 60% 95%, color-mix(in oklab, var(--color-accent-600) 12%, transparent), transparent 70%);
+@keyframes fade-in {
+    from { opacity: 0; }
 }
 
-.dark .brand-glow {
-    background:
-        radial-gradient(55% 50% at 18% 0%, color-mix(in oklab, var(--color-brand-500) 22%, transparent), transparent 70%),
-        radial-gradient(45% 45% at 85% 15%, color-mix(in oklab, var(--color-brand-400) 14%, transparent), transparent 70%),
-        radial-gradient(40% 45% at 60% 95%, color-mix(in oklab, var(--color-accent-600) 20%, transparent), transparent 70%);
+@media (max-width: 900px) {
+    .head { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .status { text-align: left; }
+    .group,
+    .group--flip { grid-template-columns: minmax(0, 1fr); }
+    .group--flip .shot { order: 0; }
+    .shot { min-height: 0; aspect-ratio: 16 / 10; }
+    .rows { padding: 4px 20px 12px; }
+    /* The name gets the full width; players sit beside the controls. */
+    .server-row { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px 16px; }
+    .row-main { grid-column: 1 / -1; }
+    .row-ctl { grid-row: 2; grid-column: 1; }
+    .row-players { grid-row: 2; grid-column: 2; }
+    .row-connect { flex: 1; height: 44px; padding: 0 10px; }
+    /* A tap target never shrinks; on the narrowest phones the controls run into the players column's empty left side. */
+    .copy-ip { flex: none; width: 44px; height: 44px; }
+    .label { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 
-/* Host for the decorative layers below. isolation keeps each section's own
-   stacking context, so a glow at z-0 can never paint over a neighbor's z-10
-   content. */
-.ambient {
+/* Under 360px the play icon gives way so a three-digit player count stays clear of the copy button. */
+@media (max-width: 359px) {
+    .row-connect svg { display: none; }
+}
+
+/* Hero */
+.hero-shell { position: relative; overflow: hidden; }
+
+.hero {
     position: relative;
-    isolation: isolate;
-    /* clip, not hidden: `overflow: hidden` makes this a scroll container, and a
-       view() timeline measures against its nearest ancestor scroll container.
-       That pinned every reveal inside these sections to a constant progress.
-       `clip` gives the same visual clipping without becoming a scroller. */
-    overflow: clip;
+    z-index: 1;
+    min-height: calc(100svh - 64px - 84px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 56px;
+    padding-top: clamp(40px, 9vh, 96px);
+    padding-bottom: 40px;
 }
 
-@supports not (overflow: clip) {
-    .ambient {
+/* Without a mode index there is nothing to push to the bottom of the screen. */
+.hero:not(:has(.mode-index)) { min-height: 0; }
+
+.hero-title { max-width: 10ch; font-size: clamp(48px, 8.4vw, 124px); line-height: 0.9; overflow-wrap: anywhere; }
+.tag { margin-top: 26px; font-size: 20px; line-height: 1.55; color: var(--soft); max-width: 44ch; }
+.actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; }
+
+.hero-art { display: none; }
+
+@media (min-width: 901px) {
+    .hero-art {
+        display: block;
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 58%;
+        background-size: cover;
+        background-position: center;
+    }
+
+    .hero-art--svg { background-image: url("/hero.svg"); }
+    .hero-art--webp { background-image: url("/hero-1600.webp"); }
+    .hero-art--webp.hero-art--2x { background-image: image-set(url("/hero-1600.webp") 1x, url("/hero-2560.webp") 2x); }
+
+    .hero-art::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(90deg, var(--page) 0%, rgb(var(--page-rgb) / 0.55) 30%, rgb(var(--page-rgb) / 0.1) 70%),
+            linear-gradient(0deg, var(--page) 4%, rgb(var(--page-rgb) / 0) 40%),
+            linear-gradient(180deg, var(--page) 0%, rgb(var(--page-rgb) / 0) 18%);
+    }
+
+    /* A wash over a dark image on a pale page reads as smoke, so fade the image itself along an arc. */
+    :root:not(.dark) .hero-art {
+        mask-image: radial-gradient(ellipse 120% 105% at 100% 0%, #000 40%, transparent 82%);
+    }
+
+    :root:not(.dark) .hero-art::after { display: none; }
+}
+
+.mode-index {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0 32px;
+}
+
+.mode-index > * { border-top: 1px solid var(--line); padding-top: 16px; }
+.mode-index > a:nth-child(even) .mode-word { color: var(--accent); }
+
+/* Three lines reserved, so maps arriving never move anything. */
+.maps {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: calc(3 * 1.4em + 8px);
+    font-size: 15px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--link);
+}
+
+.maps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.also { display: block; font-size: 15px; line-height: 1.6; color: var(--muted); }
+.also b { display: block; color: var(--text); font-weight: 700; }
+.also:hover b { color: var(--link); }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Transform only on the h1: it is the likely LCP element. */
+    .hero-title { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .hero-rest { animation: rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
+}
+
+@keyframes rise {
+    from { transform: translateY(24px); }
+}
+
+@keyframes rise-in {
+    from { opacity: 0; transform: translateY(16px); }
+}
+
+@media (max-width: 900px) {
+    .hero { min-height: 0; gap: 40px; padding-top: 48px; }
+    .tag { font-size: 18px; }
+    .mode-index { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+    .mode-index > * { padding: 14px 0; }
+
+    /* One line on phones: a name that does not fit wraps onto the hidden second line whole. */
+    .maps {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0 16px;
+        min-height: 1.4em;
+        max-height: 1.4em;
         overflow: hidden;
     }
 }
 
-/* Single-radial section accent. Position, size and tint come from custom
-   properties so each section gets one class instead of its own wrapper divs
-   (inline styles are not an option under the CSP). Strength is applied as
-   layer opacity rather than colour alpha, which keeps it compositable. */
-.glow {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: var(--glow-opacity, 0.18);
-    background: radial-gradient(
-        var(--glow-size, 60% 55%) at var(--glow-x, 50%) var(--glow-y, 0%),
-        var(--glow-color, var(--color-brand-500)),
-        transparent 72%);
+/* Discord band: brand blue in both themes. */
+.band { background: var(--color-brand-600); color: #fff; }
+
+.band-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 56px;
+    align-items: end;
+    padding-block: clamp(64px, 10vh, 112px);
 }
 
-.dark .glow {
-    opacity: var(--glow-opacity, 0.22);
+.band h2 { font-size: clamp(40px, 5vw, 76px); line-height: 0.95; }
+.band p { margin-bottom: 24px; font-size: 18px; line-height: 1.6; color: rgb(255 255 255 / 0.92); }
+
+.elsewhere {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.92);
 }
 
-.glow--about { --glow-x: 3%; --glow-y: 40%; --glow-size: 40% 62%; }
-/* This one is the only glow that moves (see glow-rise), so it bleeds past the
-   section it clips to: at inset 0 the lift dragged its top edge into view and
-   left an unlit band across the section top. Position and vertical radius are
-   percentages of the taller box, chosen to land the same as inset 0 would. */
-.glow--servers { --glow-x: 50%; --glow-y: 2%; --glow-size: 78% 50%; inset: -8% 0; }
-.glow--resources { --glow-x: 6%; --glow-y: 0%; --glow-size: 48% 72%; --glow-color: var(--color-accent-500); }
-.glow--community { --glow-x: 96%; --glow-y: 8%; --glow-size: 48% 72%; --glow-color: var(--color-accent-600); }
-.glow--rules { --glow-x: 50%; --glow-y: 112%; --glow-size: 72% 46%; }
-.glow--footer { --glow-x: 50%; --glow-y: 130%; --glow-size: 55% 320%; }
+.elsewhere:empty { display: none; }
 
-/* Faint structural grid. --grid-line / --grid-size let the hero keep its
-   tighter, brighter lattice while sections get a wider, quieter one. */
-.bg-grid,
-.bg-grid-soft {
-    background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: var(--grid-size) var(--grid-size);
-}
-
-.bg-grid {
-    --grid-line: color-mix(in oklab, var(--color-brand-500) 10%, transparent);
-    --grid-size: 56px;
-    -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 10%, transparent 75%);
-    mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 10%, transparent 75%);
-}
-
-.dark .bg-grid {
-    --grid-line: rgba(255, 255, 255, 0.045);
-}
-
-.bg-grid-soft {
-    --grid-line: color-mix(in oklab, var(--color-brand-500) 7%, transparent);
-    --grid-size: 96px;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 0%, #000 15%, transparent 80%);
-    mask-image: radial-gradient(ellipse 85% 70% at 50% 0%, #000 15%, transparent 80%);
-}
-
-.dark .bg-grid-soft {
-    --grid-line: rgba(255, 255, 255, 0.03);
-}
-
-/* Brand hairline that fades out at both ends, replacing flat 1px borders
-   at section boundaries. Reads blue -> violet -> blue across its width. */
-.seam-top::before,
-.seam-bottom::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 1px;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(to right,
-        transparent,
-        color-mix(in oklab, var(--color-brand-500) 28%, transparent) 22%,
-        color-mix(in oklab, var(--color-accent-400) 45%, transparent) 50%,
-        color-mix(in oklab, var(--color-brand-500) 28%, transparent) 78%,
-        transparent);
-}
-
-.seam-top::before { top: 0; }
-.seam-bottom::after { bottom: 0; }
-
-/* Fine film grain to keep gradients from looking sterile/digital. Static: it
-   previously animated background-position forever, repainting a full-viewport
-   layer every ~1.3s on every page. */
-.grain {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: url("/grain.svg");
-    background-repeat: repeat;
-    opacity: 0.04;
-}
-
-.dark .grain {
-    opacity: 0.05;
-}
-
-/* Scroll-linked lift on the servers glow. Opacity peaks mid-section, so the
-   panel appears to light up as it passes through the viewport. Off the main
-   thread where view() timelines are supported; a no-op elsewhere. */
-.glow--servers { --glow-peak: 0.22; }
-.dark .glow--servers { --glow-peak: 0.3; }
-
-@supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-        .glow--servers {
-            animation: glow-rise linear both;
-            animation-timeline: view();
-            /* `cover` spans entry 0% to exit 100%. Written this way because the
-               minifier mangles `entry 0% exit 100%` into `entry exit 0%`. */
-            animation-range: cover;
-        }
-    }
-}
-
-/* Lift stays inside the layer's 8% bleed so no edge ever enters the section. */
-@keyframes glow-rise {
-    from { opacity: calc(var(--glow-peak) * 0.3); transform: translateY(4%); }
-    50% { opacity: var(--glow-peak); transform: translateY(0); }
-    to { opacity: calc(var(--glow-peak) * 0.3); transform: translateY(-4%); }
-}
-
-/* ------------------------------------------------------------------ */
-/* Card surface. Radius and padding stay as utilities in the markup;   */
-/* setting them here would beat those utilities and break the smaller  */
-/* rule cards.                                                        */
-/* ------------------------------------------------------------------ */
-.surface-card {
-    position: relative;
-    isolation: isolate;
-    border: 1px solid color-mix(in oklab, var(--color-brand-500) 14%, transparent);
-    background-color: var(--color-surface-50);
-    /* Brand-tinted rather than neutral black: against a cool light page a grey
-       shadow reads as photocopied. The inset highlight is what makes a flat
-       panel read as lit. */
-    box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-900) 8%, transparent),
-                0 10px 24px -18px color-mix(in oklab, var(--color-brand-700) 30%, transparent),
-                inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.3s ease,
-                border-color 0.3s ease;
-}
-
-.dark .surface-card {
-    border-color: rgba(255, 255, 255, 0.08);
-    background-color: var(--color-surface-800);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-/* Hover glow. An element's own background paints before its negative
-   z-index children, so this lands above the fill and below the content. */
-.surface-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 90% at 50% 0%,
-        color-mix(in oklab, var(--color-brand-400) 18%, transparent),
-        transparent 70%);
-    opacity: 0;
-    transition: opacity 0.35s ease;
-}
-
-.surface-card:hover::before {
-    opacity: 1;
-}
-
-/* Rule cards read as two columns but flow from natural 1-n document order,
-   so screen readers and any column count agree. */
-.rules-columns {
-    columns: 1;
-    column-gap: 0.5rem;
-}
-
-@media (min-width: 640px) {
-    .rules-columns {
-        columns: 2;
-    }
-}
-
-.rules-columns > .rule-card {
-    break-inside: avoid;
-    margin-bottom: 0.5rem;
-}
-
-/* Signature accent: a slow conic sweep haloing the Discord card. Softness
-   comes from wide transparent stops rather than filter: blur(), so the
-   animation stays a composited transform. */
-.aurora {
-    position: absolute;
-    /* Kept tight: the community section clips overflow, and at 1024-1280px the
-       card sits only ~32px from that edge. */
-    inset: -10%;
-    z-index: -1;
-    border-radius: 9999px;
-    pointer-events: none;
-    opacity: 0.4;
-    background: conic-gradient(from 0deg,
-        transparent 0deg,
-        color-mix(in oklab, var(--color-brand-400) 60%, transparent) 55deg,
-        transparent 125deg,
-        color-mix(in oklab, var(--color-accent-500) 50%, transparent) 215deg,
-        transparent 300deg,
-        transparent 360deg);
-}
-
-.dark .aurora {
-    opacity: 0.55;
-}
-
-/* Only spins while on screen; script.js toggles the class. will-change is
-   scoped to that state so the layer is not promoted for the whole page life. */
-@media (prefers-reduced-motion: no-preference) {
-    .aurora.is-visible {
-        animation: aurora-spin 22s linear infinite;
-        will-change: transform;
-    }
-}
-
-@keyframes aurora-spin {
-    to { transform: rotate(1turn); }
-}
-
-/* Hero mesh fades up to full brightness on arrival, then holds */
-.glow-intro {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-/* `both`: backwards so it starts dark rather than flashing at full brightness
-   before the first frame, forwards so it holds lit once done. */
-@media (prefers-reduced-motion: no-preference) {
-    .glow-intro {
-        animation: glow-in 1.2s ease-out both;
-    }
-}
-
-@keyframes glow-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-/* Shared card hover: gentle lift + brand glow */
-
-/* DO NOT SCALE - Text becomes blurry */
-.card-hover {
-    transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.3s ease,
-                border-color 0.3s ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    /* The inset highlight is repeated here because box-shadow replaces rather
-       than adds to the .surface-card value. */
-    .card-hover:hover {
-        translate: 0 -6px;
-        box-shadow: 0 14px 34px -12px var(--brand-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-        border-color: var(--brand-border);
-    }
-
-    .dark .card-hover:hover {
-        box-shadow: 0 16px 40px -14px var(--brand-shadow-strong), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        border-color: var(--brand-border-dark);
-    }
-}
-
-/* Icon chips tilt and lift with their parent card */
-.icon-chip {
-    transition: scale 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.3s ease,
-                background-color 0.3s ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .card-hover:hover .icon-chip,
-    .group:hover .icon-chip {
-        scale: 1.08;
-        rotate: -4deg;
-        box-shadow: 0 6px 18px -8px var(--accent-shadow);
-    }
-}
-
-/* Nav solidifies slightly once the user scrolls past the hero top */
-nav.nav-scrolled {
-    background-color: rgba(255, 255, 255, 0.92);
-    border-color: rgba(0, 0, 0, 0.08);
-}
-
-.dark nav.nav-scrolled {
-    background-color: color-mix(in oklab, var(--color-surface-950) 75%, transparent);
-    border-color: rgba(255, 255, 255, 0.08);
-}
-
-/* Underline wipes out from the left on hover and focus. */
-.nav-link {
-    position: relative;
-}
-
-.nav-link::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 -6px 0;
-    height: 1.5px;
-    border-radius: 2px;
-    pointer-events: none;
-    transform-origin: 0 50%;
-    scale: 0 1;
-    background: linear-gradient(to right,
-        var(--color-brand-500),
-        var(--color-accent-400));
-    transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nav-link:hover::after,
-.nav-link:focus-visible::after,
-.nav-link[aria-current]::after {
-    scale: 1 1;
-}
-
-.nav-progress {
-    position: absolute;
-    inset: auto 0 -1px 0;
-    height: 1px;
-    z-index: 1;
-    pointer-events: none;
-    transform-origin: 0 50%;
-    scale: 0 1;
-    background: linear-gradient(to right,
-        var(--color-brand-600),
-        var(--color-accent-400));
-    box-shadow: 0 0 8px var(--brand-shadow);
-}
-
-.dark .nav-progress {
-    background: linear-gradient(to right,
-        var(--color-brand-500),
-        var(--color-accent-300));
-}
-
-@supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) {
-        .nav-progress {
-            animation-name: nav-progress;
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: scroll(root block);
-        }
-    }
-}
-
-@keyframes nav-progress {
-    to { scale: 1 1; }
-}
-
-/* Primary CTA brand glow */
-.btn-glow {
-    box-shadow: 0 8px 24px -8px var(--brand-shadow-strong);
-}
-
-.btn-glow:hover {
-    box-shadow: 0 10px 30px -8px color-mix(in oklab, var(--color-brand-500) 75%, transparent);
-}
-
-/* Member total inside the nav CTA. A dark inset chip, so it reads as a figure
-   attached to the button and not as more of its label. */
-.discord-members {
+.elsewhere a {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    margin-right: -0.5rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 9999px;
-    background-color: rgb(0 0 0 / 0.22);
-    font-size: 0.75rem;
-    line-height: 1rem;
+    gap: 8px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.4);
+    padding-bottom: 2px;
+}
+
+.elsewhere a:hover { border-bottom-color: #fff; }
+.elsewhere svg { width: 16px; height: 16px; }
+.band a:focus-visible { outline-color: #fff; }
+
+@media (max-width: 900px) {
+    .band-inner { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+}
+
+/* About */
+.about {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 56px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+}
+
+.about h2 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.95; }
+.about p { font-size: 19px; line-height: 1.65; color: var(--soft); max-width: 62ch; }
+.about p + p { margin-top: 18px; }
+
+/* Resources: panel cards with the destination in a footer strip. */
+.res { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+.res a {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color 0.15s ease;
+}
+
+.res-body { flex: 1; padding: 32px 28px 28px; }
+.res h3 { font-family: var(--font-display); font-weight: 700; font-size: 32px; letter-spacing: -0.02em; transition: color 0.15s ease; }
+.res p { margin-top: 8px; font-size: 15px; line-height: 1.55; color: var(--muted); max-width: 52ch; }
+
+.res-foot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 28px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+}
+
+.res-host { min-width: 0; color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-open { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--accent); }
+.res-open svg { width: 18px; height: 18px; transition: translate 0.2s ease; }
+.res a:hover { border-color: var(--accent); }
+.res a:hover h3 { color: var(--link); }
+.res a:hover .res-open svg { translate: 2px -2px; }
+
+/* Rules */
+.rules-intro { font-size: 17px; line-height: 1.6; color: var(--soft); max-width: 60ch; margin-bottom: 40px; }
+.rules { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; }
+.rule-group h3 { font-family: var(--font-display); font-size: 22px; font-weight: 700; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.rules-list { counter-reset: rule; }
+
+.rules-list li {
+    counter-increment: rule;
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    gap: 4px 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    break-inside: avoid;
+}
+
+.rules-list li::before {
+    content: counter(rule, decimal-leading-zero);
+    font: 700 15px/1.4 var(--font-display);
+    color: var(--link);
     font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .discord-members {
-        animation: glow-in 0.4s ease-out both;
-    }
+.rules-list h4 { font-size: 16px; font-weight: 700; }
+.rules-list p { grid-column: 2; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.rule-group:first-child .rules-list { columns: 2; column-gap: 40px; }
+
+.report {
+    margin-top: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: var(--link);
+    border-bottom: 1px solid color-mix(in srgb, var(--link) 40%, transparent);
+    padding-bottom: 2px;
 }
 
-/* Scroll reveals: played once, on a timer, when initReveals marks them .is-revealed.
-   An animation rather than a transition, so the cards' own hover transitions survive. */
-@media (prefers-reduced-motion: no-preference) {
-    .js-reveal :is(.reveal, .reveal-stagger > *):not(.is-revealed) {
-        opacity: 0;
-    }
+.report:hover { border-bottom-color: var(--link); }
+.report svg { width: 18px; height: 18px; }
 
-    .js-reveal :is(.reveal, .reveal-stagger > *).is-revealed {
-        animation: reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    }
-
-    .js-reveal .reveal--left.is-revealed { animation-name: reveal-left; }
-    .js-reveal .reveal--scale.is-revealed { animation-name: reveal-scale; }
-}
-
-@supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-        /* Seams draw themselves out from the centre as their section arrives.
-           One name on .ambient resolves per-section: a pseudo-element's
-           timeline lookup walks up to its own section, not a shared one. */
-        .ambient {
-            view-timeline-name: --section;
-        }
-
-        /* Sections only. The footer carries a seam too, but it sits at the page
-           bottom and never travels more than its own height past cover 0%
-           (~6% of its cover range on a tall viewport), so any usable range
-           would leave it permanently part-drawn. It stays static. */
-        section.seam-top::before,
-        section.seam-bottom::after {
-            animation-name: seam-draw;
-            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-            animation-fill-mode: both;
-            animation-timeline: --section;
-            animation-range-start: cover 0%;
-            animation-range-end: cover 32%;
-        }
-
-        /* The bottom seam is still below the fold during the range above, so
-           it needs a later one or it is already drawn by the time it arrives. */
-        section.seam-bottom::after {
-            animation-range-start: cover 45%;
-            animation-range-end: cover 75%;
-        }
-
-        /* Hero parallax. Both layers read the hero's own geometry, matching
-           the section-targeted range the JS version used. */
-        #home {
-            view-timeline-name: --hero;
-        }
-
-        /* Longhands, not the shorthand: a nameless `animation: linear both`
-           minifies down to `animation: none` and loses the fill mode. */
-        #hero-glow,
-        #hero-content {
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: --hero;
-            animation-range: exit 0% exit 100%;
-        }
-
-        #hero-glow { animation-name: hero-glow-exit; }
-        #hero-content { animation-name: hero-content-exit; }
-    }
-}
-
-@keyframes reveal-up {
-    from { opacity: 0; transform: translateY(28px); }
-}
-
-@keyframes reveal-left {
-    from { opacity: 0; transform: translateX(-36px); }
-}
-
-@keyframes reveal-scale {
-    from { opacity: 0; transform: scale(0.95); }
-}
-
-/* Centre-out, and done by 80% so a section that runs out of scroll leaves its
-   seam fully drawn rather than clipped short. `scale`, not `transform`: the
-   seam is a pseudo-element of a section that may own transform elsewhere. */
-@keyframes seam-draw {
-    from { scale: 0 1; }
-    80% { scale: 1 1; }
-}
-
-@keyframes hero-glow-exit {
-    to { opacity: 0.25; transform: translateY(140px); }
-}
-
-@keyframes hero-content-exit {
-    to { opacity: 0; transform: translateY(70px); }
-}
-
-/* Hero headline word reveal: each word sits in an overflow-clipped
-   wrapper so the JS-driven translateY reads as a "mask up" reveal. */
-.reveal-line {
-    display: inline-block;
-    overflow: hidden;
-    vertical-align: top;
-    /* Room for descenders inside the overflow clip. The negative margin cancels
-       the added box height so the tight hero line-spacing is unchanged. */
-    padding-bottom: 0.35em;
-    margin-bottom: -0.23em;
-}
-
-.reveal-word {
-    display: inline-block;
-    padding-bottom: 0.3em;
-    margin-bottom: -0.3em;
-}
-
-/* Hero start state for script.js to animate from. Gated on .js-reveal, which
-   theme-init.js drops if script.js never takes over. */
-@media (prefers-reduced-motion: no-preference) {
-    .js-reveal .reveal-word {
-        transform: translateY(110%);
-    }
-
-    .js-reveal .hero-rest {
-        opacity: 0;
-    }
-}
-
-/* Custom logo styling */
-#logoContainer.has-logo {
-    background-color: var(--color-surface-950);
-}
-
-.dark #logoContainer.has-logo {
-    background-color: transparent;
-}
-
-#logoContainer.has-logo img {
-    height: 36px !important;
-    width: auto !important;
-    object-fit: contain;
-    filter: none;
-}
-
-.dark #logoContainer.has-logo img {
-    filter: brightness(0.95);
+@media (max-width: 900px) {
+    .about,
+    .rules { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .res { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .res-body { padding: 24px 20px 20px; }
+    .res-foot { padding: 14px 20px; }
+    .res h3 { font-size: 28px; }
+    .rule-group:first-child .rules-list { columns: 1; }
 }
