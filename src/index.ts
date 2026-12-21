@@ -581,7 +581,7 @@ interface ServerStatusData {
 // Global rate limiter for all /api/* endpoints
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 1200, // 80 req/min per IP. Cache hits are sub-millisecond; the expensive path (a GameDig
+    limit: 1200, // 80 req/min per IP. Cache hits are sub-millisecond; the expensive path (a GameDig
     // refresh) is capped by the cache TTL regardless, so this only needs to stop one IP hogging the
     // event loop while leaving room for many tabs behind a shared/CGNAT address.
     message: { success: false, message: 'Too many requests, please try again later' },
