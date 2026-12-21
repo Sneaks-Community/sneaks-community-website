@@ -154,12 +154,12 @@ Images are optional and found by file name in `user-assets/` when the app starts
 
 | File | Shows |
 | --- | --- |
-| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit |
-| `hero.svg`, or `hero-1600.webp` with an optional `hero-2560.webp` | The large image beside the community name, on desktop only. Phones never download it |
+| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit. The caption covers the bottom quarter; phones show a 16:10 strip |
+| `hero.svg`, or `hero-1600.webp` with an optional `hero-2560.webp` | The large image beside the community name, on desktop only. Phones never download it. Shows a roughly square center crop that fades out on the left and bottom (dark theme) or from the top-right corner outward (light theme) |
 
-A mode with an image is featured: its servers get their own group with the image, and its title appears in the hero. Servers of every other mode go in a last group named More modes. With no mode images the servers form one plain list.
+A mode with an image is featured: its servers get their own group with the image, and its title appears in the hero. Servers of every other mode go in a last group named More modes. With no mode images the servers form one plain list. Every featured mode adds a word to the hero, and about 3 to 4 fit. An SVG wins over WebP files of the same name.
 
-Keep WebP files small, since they load on every desktop visit: at most 50 KB at 800 px wide, 150 KB at 1600 px and 300 KB at 2560 px (quality around 75 is usually enough).
+Keep WebP files small, since they load on every desktop visit: at most 50 KB at 800 px wide, 150 KB at 1600 px and 300 KB at 2560 px (quality around 75 is usually enough). Encode them from a lossless screenshot (PNG, 2560 px wide or more).
 
 ### Docker Deployment
 
@@ -202,8 +202,9 @@ To comply with Open Graph Protocol standards, and to have a nice looking embed, 
 #### Icons
 
 Icons live one per file in `public/icons/` as plain, renderable SVGs. At startup they are
-concatenated into a single sprite served at `/icons.svg` (cached for a day) and referenced from the
-markup as `<use href="/icons.svg#icon-<filename>"/>`. To add an icon, drop `name.svg` into
+concatenated into a single sprite served at `/icons.svg` and referenced from the markup as
+`<use href="/icons.svg#icon-<filename>"/>`. The server adds a content hash (`/icons.svg?v=<hash>#...`)
+when it renders the page, so the sprite is cached for a year and a changed icon needs no cache purge. To add an icon, drop `name.svg` into
 `public/icons/` and reference `#icon-name`; no build step is involved. `npm test` checks that every
 reference resolves to a file.
 
