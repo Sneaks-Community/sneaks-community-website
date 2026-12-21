@@ -627,9 +627,15 @@ button:focus-visible {
     .row-main { grid-column: 1 / -1; }
     .row-ctl { grid-row: 2; grid-column: 1; }
     .row-players { grid-row: 2; grid-column: 2; }
-    .row-connect { flex: 1; height: 44px; }
-    .copy-ip { width: 44px; height: 44px; }
+    .row-connect { flex: 1; height: 44px; padding: 0 10px; }
+    /* A tap target never shrinks; on the narrowest phones the controls run into the players column's empty left side. */
+    .copy-ip { flex: none; width: 44px; height: 44px; }
     .label { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* Under 360px the play icon gives way so a three-digit player count stays clear of the copy button. */
+@media (max-width: 359px) {
+    .row-connect svg { display: none; }
 }
 
 /* Hero */
