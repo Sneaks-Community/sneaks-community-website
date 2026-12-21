@@ -290,12 +290,13 @@ const structuredData = JSON.stringify([
 
 // Content-hashed asset URLs: the hash names one exact build of the file, so the response can be
 // served immutable for a year (see setStaticCacheHeaders) and a deploy re-fetches only what changed.
+const contentHash = (bytes: string | Buffer): string => crypto.createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
 const assetHashes = new Map<string, string>();
 const assetUrl = (relativePath: string): string => {
     const filePath = path.join(__dirname, '..', 'public', relativePath);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed call sites below
     const bytes = fs.readFileSync(filePath);
-    const hash = crypto.createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
+    const hash = contentHash(bytes);
     assetHashes.set(filePath, hash);
     return `/${relativePath}?v=${hash}`;
 };
@@ -417,6 +418,7 @@ try {
     logger.fatal({ err: error }, 'Failed to read HTML template or icon sprite');
     process.exit(1);
 }
+const iconSpriteHash = contentHash(iconSprite);
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -527,9 +529,12 @@ app.get(['/', '/index.html'], (req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.type('html').send(renderedIndexHtml);
 });
-// Shared icon sprite, referenced as /icons.svg#icon-<name> from both pages and the scripts.
+// Shared icon sprite. Pages link it as /icons.svg?v=<hash>#icon-<name> (see renderPages), so only
+// that URL is immutable; a bare or stale one gets the current sprite, briefly cached.
 app.get('/icons.svg', (req, res) => {
-    res.set('Cache-Control', `public, max-age=${String(STATIC_LONG_MAX_AGE)}`);
+    res.set('Cache-Control', req.query.v === iconSpriteHash
+        ? `public, max-age=${String(IMMUTABLE_MAX_AGE)}, immutable`
+        : `public, max-age=${String(STATIC_SHORT_MAX_AGE)}`);
     res.type('image/svg+xml').send(iconSprite);
 });
 // Serve the site-URL-branded robots.txt / sitemap.xml before the static mount so they win.
@@ -747,8 +752,9 @@ const renderPages = (): void => {
     brandingTokens.set('discordLine', escapeHtml(discordLine(counts)));
     brandingTokens.set('discordMembers', counts ? compactCount(counts.members) : '');
     brandingTokens.set('discordCountsMissing', counts ? '' : 'yes');
-    renderedIndexHtml = renderBranding(indexTemplate);
-    rendered404Html = renderBranding(notFoundTemplate);
+    // Templates and markup.ts write the bare /icons.svg#; the hash makes a deploy with changed icons fetch the new sprite.
+    renderedIndexHtml = renderBranding(indexTemplate).replaceAll('/icons.svg#', `/icons.svg?v=${iconSpriteHash}#`);
+    rendered404Html = renderBranding(notFoundTemplate).replaceAll('/icons.svg#', `/icons.svg?v=${iconSpriteHash}#`);
 };
 renderPages();
 

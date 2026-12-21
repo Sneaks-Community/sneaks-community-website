@@ -64,7 +64,9 @@ function initMobileMenu() {
 
         mobileMenu.classList.toggle('is-open', isMenuOpen);
         document.body.classList.toggle('overflow-hidden', isMenuOpen);
-        mobileMenuBtn.querySelector('use').setAttribute('href', isMenuOpen ? '/icons.svg#icon-x' : '/icons.svg#icon-menu');
+        // Keep the page's hashed sprite URL; swap only the fragment.
+        const use = mobileMenuBtn.querySelector('use');
+        use.setAttribute('href', use.getAttribute('href').replace(/#.*/, isMenuOpen ? '#icon-x' : '#icon-menu'));
     };
 
     mobileMenuBtn.addEventListener('click', toggleMenu);

@@ -205,6 +205,17 @@ test('GET /icons.svg serves the sprite built from public/icons/', async () => {
     const symbols = [...body.matchAll(/<symbol id="icon-[a-z0-9-]+"/g)].length;
     const files = fs.readdirSync(path.join(root, 'public', 'icons')).filter((f) => f.endsWith('.svg')).length;
     assert.equal(symbols, files, 'sprite symbol count does not match public/icons/');
+
+    // Pages link one hashed sprite URL, so new icons reach visitors without a cache purge.
+    for (const page of ['/', '/missing-page']) {
+        const html = await (await fetch(`${base}${page}`)).text();
+        const urls = new Set([...html.matchAll(/href="(\/icons\.svg[^"#]*)#/g)].map((m) => m[1]));
+        assert.equal(urls.size, 1, `${page} links ${String(urls.size)} sprite URLs`);
+        const [url] = urls;
+        assert.match(url, /^\/icons\.svg\?v=[\w-]+$/, `${page} links an unhashed sprite`);
+        assert.match((await fetch(`${base}${url}`)).headers.get('cache-control'), /max-age=31536000, immutable/);
+    }
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=300', 'the bare sprite URL must stay short-lived');
 });
 
 test('hashed asset URLs are served immutable, bare ones are not', async () => {
@@ -573,7 +584,7 @@ test('rule groups come from config.json, numbered and escaped', async () => {
     assert.equal(lists.length, 2, 'each group is one numbered list');
     assert.deepEqual(lists.map((list) => [...list.matchAll(/<li>/g)].length), [2, 1], 'each list holds its own rules');
     const groups = [...rules.matchAll(/<div class="rule-group">[\s\S]*?<\/ol><\/div>/g)].map((m) => m[0]).join('');
-    assert.equal(groups.includes('icons.svg#icon-'), false, 'rule groups show no icons');
+    assert.equal(groups.includes('/icons.svg'), false, 'rule groups show no icons');
     assert.equal(body.includes('Account Sharing'), false, 'a built-in rule is still in the page');
     assert.ok(body.includes('href="#rules"'), 'the nav lost its Rules link');
 });

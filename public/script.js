@@ -220,13 +220,13 @@ function initCopyIp() {
         const copied = await copyText(ip);
         const icon = button.querySelector('use');
 
-        icon.setAttribute('href', copied ? '/icons.svg#icon-check' : '/icons.svg#icon-copy');
+        icon.setAttribute('href', icon.getAttribute('href').replace(/#.*/, copied ? '#icon-check' : '#icon-copy'));
         button.classList.toggle('is-copied', copied);
         status.textContent = copied ? `Copied ${ip}` : 'Copy failed';
 
         clearTimeout(resetTimer);
         resetTimer = setTimeout(() => {
-            icon.setAttribute('href', '/icons.svg#icon-copy');
+            icon.setAttribute('href', icon.getAttribute('href').replace(/#.*/, '#icon-copy'));
             button.classList.remove('is-copied');
             status.textContent = '';
         }, 1500);
