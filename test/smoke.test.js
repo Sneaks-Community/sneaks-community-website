@@ -159,6 +159,7 @@ before(async () => {
         META_TITLE: '',
         META_DESCRIPTION: '',
         HERO_TAGLINE: '',
+        CLIENT_IP_HEADER: '',
         ABOUT_PARAGRAPH_1: '',
         ABOUT_PARAGRAPH_2: '',
         SITE_URL: 'https://smoke.example',
@@ -298,6 +299,31 @@ test('a failed query logs why it failed, down to the last attempt', async () => 
     while (!reason.test(main.log())) {
         assert.ok(Date.now() < deadline, `no query failure reason logged:\n${main.log()}`);
         await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+});
+
+// RateLimit-Remaining is per limiter key, so a drop of one means both requests shared an address.
+test('the rate limiter keys on the last forwarded address, and only when CLIENT_IP_HEADER is set', async () => {
+    const remaining = async (target, forwardedFor) => {
+        const res = await fetch(`${target}/api/status`, { headers: { 'X-Forwarded-For': forwardedFor } });
+        return Number(res.headers.get('ratelimit-remaining'));
+    };
+
+    const unset = await remaining(base, '5.5.5.5');
+    assert.equal(await remaining(base, '6.6.6.6'), unset - 1, 'the header was trusted without CLIENT_IP_HEADER');
+
+    // No Discord link: the shared stub's request log belongs to the Discord test.
+    const custom = await serve({ ...childEnv, CLIENT_IP_HEADER: 'X-Forwarded-For', DISCORD_LINK: '' }, TEST_CONFIG);
+    try {
+        const first = await remaining(custom.base, '1.1.1.1, 2.2.2.2');
+        assert.ok(Number.isInteger(first) && first > 0, 'no RateLimit-Remaining header');
+        assert.equal(await remaining(custom.base, '9.9.9.9, 2.2.2.2'), first - 1, 'a client-supplied entry changed the key');
+        assert.equal(await remaining(custom.base, '2.2.2.2, 3.3.3.3'), first, 'the last entry is not the key');
+        // Not an address: the socket address is the key, never the raw string.
+        const fallback = await remaining(custom.base, 'not-an-ip');
+        assert.equal(await remaining(custom.base, 'also-not-an-ip'), fallback - 1, 'an invalid header was used as the key');
+    } finally {
+        await custom.stop();
     }
 });
 
