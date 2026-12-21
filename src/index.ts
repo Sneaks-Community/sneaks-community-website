@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { GameDig } from 'gamedig';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
