@@ -49,7 +49,8 @@ function initTheme() {
 function initMobileMenu() {
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const mobileMenu = document.getElementById('mobileMenu');
-    const mobileLinks = document.querySelectorAll('.mobile-link');
+    // The brand stays clickable above the open menu.
+    const mobileLinks = document.querySelectorAll('.mobile-link, .navbar .brand');
 
     // Safety check just in case elements are missing
     if (!mobileMenuBtn || !mobileMenu) {return;}

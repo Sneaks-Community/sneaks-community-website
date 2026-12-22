@@ -240,29 +240,33 @@ function initCopyIp() {
 // URL hash updates + the matching nav link's underline. aria-current doubles as
 // the style hook, so screen readers announce the current section for free.
 function initScrollSpy() {
-    const sections = document.querySelectorAll('header[id], section[id]');
+    const sections = [...document.querySelectorAll('header[id], section[id]')];
+    // Server groups name themselves (#mode-surf), so a mode link survives the spy and a copied URL returns to its group.
+    const groups = [...document.querySelectorAll('.group[id]')];
     const navLinks = document.querySelectorAll('.nav-link');
+    const inView = new Set();
     const observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-                const id = entry.target.getAttribute('id');
-                const hash = id === 'home' ? window.location.pathname + window.location.search : `#${id}`;
-                window.history.replaceState(null, null, hash);
+            if (entry.isIntersecting) { inView.add(entry.target); } else { inView.delete(entry.target); }
+        });
+        const section = sections.find((el) => inView.has(el));
+        if (!section) { return; }
 
-                navLinks.forEach((link) => {
-                    if (link.getAttribute('href') === `#${id}`) {
-                        link.setAttribute('aria-current', 'location');
-                    } else {
-                        link.removeAttribute('aria-current');
-                    }
-                });
+        const { id } = groups.find((el) => inView.has(el)) ?? section;
+        window.history.replaceState(null, null, id === 'home' ? window.location.pathname + window.location.search : `#${id}`);
+
+        navLinks.forEach((link) => {
+            if (link.getAttribute('href') === `#${section.id}`) {
+                link.setAttribute('aria-current', 'location');
+            } else {
+                link.removeAttribute('aria-current');
             }
         });
     }, {
         rootMargin: '-20% 0px -79% 0px'
     });
 
-    sections.forEach((section) => observer.observe(section));
+    [...sections, ...groups].forEach((el) => observer.observe(el));
 }
 
 // Polls only while the tab is visible, and catches up on return
