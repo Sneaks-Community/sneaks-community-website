@@ -55,7 +55,9 @@ function updateStatusLine() {
     if (lastSuccess > 0 && resolvedCount > 0) {
         ageText = age < 60_000 ? ` · updated ${String(Math.floor(age / 1000))}s ago` : ` · updated ${String(Math.floor(age / 60_000))}m ago`;
     }
-    line.querySelector('.status-age').textContent = ageText;
+    // In minutes, most ticks leave the text as it was.
+    const ageLabel = line.querySelector('.status-age');
+    if (ageLabel.textContent !== ageText) { ageLabel.textContent = ageText; }
     line.querySelector('.status-dot').classList.toggle('status-dot--stale', stale || onlineCount === 0);
 }
 
@@ -81,8 +83,14 @@ function updateDiscordCounts(counts) {
     });
 }
 
+// The data each row was last painted from, so an unchanged poll leaves the row alone.
+const paintedRows = new WeakMap();
+
 // Fills one server-rendered row. 'pending' means the API has not heard back from that server yet.
 function updateRow(row, server) {
+    const painted = JSON.stringify([server.status, server.players, server.maxplayers, server.name, server.map]);
+    if (paintedRows.get(row) === painted) { return; }
+    paintedRows.set(row, painted);
     const state = ['online', 'offline', 'pending'].includes(server.status) ? server.status : 'offline';
     const players = Number(server.players) || 0;
     const name = `${server.name ?? row.dataset.name}`;
@@ -111,6 +119,8 @@ function fillHeroMaps() {
         document.querySelectorAll(`.server-row[data-mode="${CSS.escape(slot.dataset.modeMaps)}"][data-state="online"] .row-map`).forEach((map) => {
             if (map.textContent && maps.size < 3) { maps.add(map.textContent); }
         });
+        const shown = slot.children;
+        if (maps.size === shown.length && [...maps].every((map, i) => shown[i].textContent === map)) { return; }
         slot.replaceChildren(...[...maps].map((map) => Object.assign(document.createElement('span'), { textContent: map })));
     });
 }
@@ -118,6 +128,7 @@ function fillHeroMaps() {
 // The status API itself is unreachable, so each server could be up or down.
 function markUnknown() {
     document.querySelectorAll('.server-row').forEach((row) => {
+        paintedRows.delete(row);
         row.dataset.state = 'unknown';
         row.querySelector('.row-players').textContent = 'Unknown';
         row.querySelector('.row-connect').hidden = false;
