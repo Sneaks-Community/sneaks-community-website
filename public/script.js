@@ -120,7 +120,7 @@ function fillHeroMaps() {
             if (map.textContent && maps.size < 3) { maps.add(map.textContent); }
         });
         const shown = slot.children;
-        if (maps.size === shown.length && [...maps].every((map, i) => shown[i].textContent === map)) { return; }
+        if (maps.size === shown.length && [...maps].every((map, i) => shown.item(i).textContent === map)) { return; }
         slot.replaceChildren(...[...maps].map((map) => Object.assign(document.createElement('span'), { textContent: map })));
     });
 }
