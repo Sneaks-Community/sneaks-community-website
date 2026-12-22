@@ -136,10 +136,10 @@ jobs:
           provenance: true
           sbom: true
 
-      # Blocks the job on HIGH/CRITICAL. If this fails, the tag step below never
+      # Blocks the job on HIGH/CRITICAL. If either scan fails, the tag step below never
       # runs, so the vulnerable build stays an unreferenced (untagged) digest.
-      - name: Run Trivy vulnerability scanner
-        id: trivy
+      # Trivy scans only linux/amd64 of a multi-platform image unless told otherwise.
+      - name: Scan amd64 image
         uses: aquasecurity/trivy-action@v0.36.0
         timeout-minutes: 10
         with:
@@ -147,39 +147,65 @@ jobs:
           image-ref: ghcr.io/sneaks-community/sneaks-community-website@${{ steps.build.outputs.digest }}
           scanners: vuln,secret
           format: table
-          output: trivy-report.txt
+          output: trivy-amd64.txt
           exit-code: '1'
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           vuln-type: os,library
           cache: false
         env:
+          TRIVY_PLATFORM: linux/amd64
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
 
-      # Surface the report even when the scan fails (exit 1); the job still fails.
-      - name: Trivy report to job summary
+      - name: Scan arm64 image
+        uses: aquasecurity/trivy-action@v0.36.0
+        timeout-minutes: 10
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sneaks-community/sneaks-community-website@${{ steps.build.outputs.digest }}
+          scanners: vuln,secret
+          format: table
+          output: trivy-arm64.txt
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          vuln-type: os,library
+          cache: false
+          skip-setup-trivy: true
+        env:
+          TRIVY_PLATFORM: linux/arm64
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+      # Surface the reports even when a scan fails (exit 1); the job still fails.
+      - name: Trivy reports to job summary
         if: always()
         run: |
-          {
-            echo "### 🛡️ Trivy image scan"
+          for arch in amd64 arm64; do
+            echo "### 🛡️ Trivy image scan ($arch)"
             echo '```'
-            cat trivy-report.txt 2>/dev/null || echo 'No report produced.'
+            cat "trivy-$arch.txt" 2>/dev/null || echo 'No report produced.'
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          done >> "$GITHUB_STEP_SUMMARY"
 
-      # The test job runs dist/ with dev dependencies; this boots the image as shipped
-      # (amd64 only): distroless base, production node_modules, the nonroot user.
+      # The test job runs dist/ with dev dependencies; this boots each platform's image as
+      # shipped (arm64 under QEMU): distroless base, production node_modules, the nonroot user.
       - name: Smoke-test the image
         run: |
-          docker run -d --name smoke -p 3000:3000 \
-            -e COMMUNITY_NAME="Smoke Test" -e SITE_URL=https://example.com \
-            -v "$PWD/config/config.json.example:/usr/src/app/config/config.json:ro" \
-            ghcr.io/sneaks-community/sneaks-community-website@${{ steps.build.outputs.digest }}
-          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:3000/ \
-            || { docker logs smoke; exit 1; }
+          for platform in linux/amd64 linux/arm64; do
+            docker run -d --name smoke --platform "$platform" --health-interval 1s -p 3000:3000 \
+              -e COMMUNITY_NAME="Smoke Test" -e SITE_URL=https://example.com \
+              -v "$PWD/config/config.json.example:/usr/src/app/config/config.json:ro" \
+              ghcr.io/sneaks-community/sneaks-community-website@${{ steps.build.outputs.digest }}
+            curl -fsS --retry 60 --retry-all-errors --retry-delay 1 -o home.html http://127.0.0.1:3000/ \
+              && grep -q 'Smoke Test' home.html \
+              && timeout 60 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" smoke)" = healthy ]; do sleep 1; done' \
+              || { echo "::error::$platform smoke test failed"; docker logs smoke; exit 1; }
+            docker rm -f smoke
+          done
 
-      # Only reached if the scan and smoke test passed. Applies the real tags to the scanned
+      # Only reached if both scans and smoke tests passed. Applies the real tags to the scanned
       # digest — a manifest copy in the registry, not another build.
       - name: Apply tags to the scanned image
         run: |
