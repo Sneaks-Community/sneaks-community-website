@@ -612,7 +612,7 @@ test('the server refuses to start on a link it cannot open, naming the setting',
     for (const [name, value] of invalid) {
         const { code, log } = await startup({ ...childEnv, [name]: value });
         assert.equal(code, 1, `${name}=${value} should stop startup`);
-        assert.match(log, new RegExp(`${name} must be an absolute http\\(s\\) URL`));
+        assert.ok(log.includes(`${name} must be an absolute http(s) URL`), `${name} error missing:\n${log}`);
     }
     const join = await startupWith('bad-join-link', { joinHelp: { text: 'Join', link: { label: 'Get it', url: 'store.example/app' } } });
     assert.equal(join.code, 1);
