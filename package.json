@@ -1,6 +1,6 @@
 {
   "name": "sneaks-community-website",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "A lightweight landing page for gaming communities.",
   "license": "AGPL-3.0-only",
   "repository": {
@@ -53,7 +53,7 @@
     "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-unicorn": "^81.0.2",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "pino-pretty": "^13.2.0",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
