@@ -88,11 +88,12 @@ const paintedRows = new WeakMap();
 
 // Fills one server-rendered row. 'pending' means the API has not heard back from that server yet.
 function updateRow(row, server) {
-    const painted = JSON.stringify([server.status, server.players, server.maxplayers, server.name, server.map]);
+    const painted = JSON.stringify([server.status, server.players, server.bots, server.maxplayers, server.name, server.map]);
     if (paintedRows.get(row) === painted) { return; }
     paintedRows.set(row, painted);
     const state = ['online', 'offline', 'pending'].includes(server.status) ? server.status : 'offline';
     const players = Number(server.players) || 0;
+    const bots = Number(server.bots) || 0;
     const name = `${server.name ?? row.dataset.name}`;
     row.dataset.state = state;
     row.querySelector('.row-name').textContent = name;
@@ -104,7 +105,7 @@ function updateRow(row, server) {
     if (state === 'offline') {
         label = 'Offline';
     } else if (state === 'online') {
-        label = `${String(players)} / ${String(Number(server.maxplayers) || '?')}`;
+        label = `${String(players)}${bots ? ` (${String(bots)})` : ''} / ${String(Number(server.maxplayers) || '?')}`;
     }
     row.querySelector('.row-players').textContent = label;
     row.classList.toggle('is-populated', state === 'online' && players > 0);

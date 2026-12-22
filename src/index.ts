@@ -15,6 +15,7 @@ import pinoHttp from 'pino-http';
 import { detectHeroImage, detectImage } from './images.js';
 import { logger } from './logger.js';
 import { compactCount, discordHeading, type DiscordCounts, discordLine, escapeHtml, heroIndex, type PageMode, type PageServer, ruleGroup, type MoreModes, type RuleGroupConfig, serverGroups } from './markup.js';
+import { playerCounts } from './players.js';
 
 // Global error handlers to prevent unhandled rejections from crashing silently
 process.on('unhandledRejection', (reason) => {
@@ -593,6 +594,7 @@ interface ServerStatusData {
     name?: string;
     map: string;
     players: number;
+    bots: number;
     maxplayers: number;
     ping: number | undefined;
     status: 'online' | 'offline' | 'pending';
@@ -621,6 +623,7 @@ const blankStatus = (server: ServerConfig, status: 'offline' | 'pending'): Serve
     name: server.name ?? server.id,
     map: 'N/A',
     players: 0,
+    bots: 0,
     maxplayers: 0,
     ping: undefined,
     status,
@@ -651,13 +654,15 @@ const queryServer = async (server: ServerConfig): Promise<ServerStatusData | nul
             portCache: false,
         });
 
-        logger.debug({ serverId: server.id, map: state.map, players: state.players.length, ping: state.ping }, `Server ${server.id} queried successfully`);
+        const { players, bots } = playerCounts(state);
+        logger.debug({ serverId: server.id, map: state.map, players, bots, ping: state.ping }, `Server ${server.id} queried successfully`);
 
         return {
             id: server.id,
             name: server.name ?? (state.name || server.id),
             map: state.map || 'N/A',
-            players: state.players.length,
+            players,
+            bots,
             maxplayers: state.maxplayers,
             ping: state.ping,
             status: 'online' as const,

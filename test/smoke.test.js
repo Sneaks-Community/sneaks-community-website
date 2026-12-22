@@ -282,7 +282,7 @@ test('GET /api/status settles to offline and is then served from cache', async (
 
     const [server] = body.data;
     // What public/script.js renders; `ping` is absent when offline.
-    for (const key of ['id', 'name', 'map', 'players', 'maxplayers', 'status', 'host', 'port']) {
+    for (const key of ['id', 'name', 'map', 'players', 'bots', 'maxplayers', 'status', 'host', 'port']) {
         assert.ok(Object.hasOwn(server, key), `payload entry is missing "${key}"`);
     }
     assert.equal(server.id, 'smoke_test');
