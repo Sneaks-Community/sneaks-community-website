@@ -509,7 +509,7 @@ button:focus-visible {
 .label .mode-word { font-size: clamp(36px, 3.6vw, 52px); }
 .label p { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 
-.rows { padding: 12px 32px; display: flex; flex-direction: column; justify-content: center; }
+.rows { padding: 12px 32px; display: flex; flex-direction: column; justify-content: center; container: rows / inline-size; }
 
 .server-row {
     display: grid;
@@ -522,11 +522,11 @@ button:focus-visible {
 
 .server-row:first-child { border-top: 0; }
 .row-name { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
-/* Always one line, so a map arriving never changes the row's height. */
-.row-meta { margin-top: 5px; display: flex; gap: 14px; align-items: center; min-width: 0; height: 20px; line-height: 20px; }
+/* The map never wraps, so its arrival never changes the row's height; only an address too long for the line wraps. */
+.row-meta { margin-top: 5px; display: flex; gap: 14px; align-items: center; min-width: 0; min-height: 20px; line-height: 20px; }
 .row-map { min-width: 0; font-size: 14px; font-weight: 600; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-map:empty { display: none; }
-.row-addr { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-addr { flex: none; max-width: 100%; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .row-players {
     display: inline-flex;
@@ -614,6 +614,14 @@ button:focus-visible {
     from { opacity: 0; }
 }
 
+/* A column too narrow for one line gives the name and address the full width; players sit beside the controls. */
+@container rows (max-width: 559px) {
+    .server-row { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px 16px; }
+    .row-main { grid-column: 1 / -1; }
+    .row-ctl { grid-row: 2; grid-column: 1; }
+    .row-players { grid-row: 2; grid-column: 2; }
+}
+
 @media (max-width: 900px) {
     .head { flex-direction: column; align-items: flex-start; gap: 12px; }
     .status { text-align: left; }
@@ -622,11 +630,6 @@ button:focus-visible {
     .group--flip .shot { order: 0; }
     .shot { min-height: 0; aspect-ratio: 16 / 10; }
     .rows { padding: 4px 20px 12px; }
-    /* The name gets the full width; players sit beside the controls. */
-    .server-row { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px 16px; }
-    .row-main { grid-column: 1 / -1; }
-    .row-ctl { grid-row: 2; grid-column: 1; }
-    .row-players { grid-row: 2; grid-column: 2; }
     .row-connect { flex: 1; height: 44px; padding: 0 10px; }
     /* A tap target never shrinks; on the narrowest phones the controls run into the players column's empty left side. */
     .copy-ip { flex: none; width: 44px; height: 44px; }
