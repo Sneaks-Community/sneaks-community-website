@@ -46,7 +46,7 @@ p {
     height: 8px;
     min-width: 8px;
     min-height: 8px;
-    background-color: var(--color-live-500);
+    background-color: var(--live);
     border-radius: 9999px;
     margin-right: 6px;
     vertical-align: 1px;
@@ -59,7 +59,7 @@ p {
         position: absolute;
         inset: 0;
         border-radius: inherit;
-        background-color: var(--color-live-500);
+        background-color: var(--live);
         pointer-events: none;
         animation: ping-green 2s cubic-bezier(0, 0, 0.2, 1) infinite;
     }
@@ -98,6 +98,7 @@ p {
     --muted: #475569;
     --link: #2a5d79;
     --accent: #357192;
+    --live: var(--color-live-700);
     --page-rgb: 242 246 250;
     color-scheme: light;
 }
@@ -112,6 +113,7 @@ p {
     --muted: #94a3b8;
     --link: #8fbdd6;
     --accent: #63a2c4;
+    --live: var(--color-live-500);
     --page-rgb: 8 9 11;
     color-scheme: dark;
 }
@@ -550,7 +552,7 @@ button:focus-visible {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--color-live-500);
+    background: var(--live);
 }
 
 [data-state="offline"] .row-players::before { background: var(--color-down-500); }
@@ -600,7 +602,8 @@ button:focus-visible {
 }
 
 .copy-ip:hover { color: var(--text); background: var(--well); border-color: var(--accent); }
-.copy-ip.is-copied { color: var(--color-live-500); }
+.copy-ip.is-copied { color: var(--live); }
+.copy-ip.is-failed { color: var(--color-down-500); }
 .copy-ip svg { width: 16px; height: 16px; }
 
 @media (prefers-reduced-motion: no-preference) {

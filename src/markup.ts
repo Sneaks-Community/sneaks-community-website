@@ -36,7 +36,7 @@ export const serverRow = (server: PageServer, heading: 'h3' | 'h4' = 'h4'): stri
         + `<div class="row-main"><${heading} class="row-name">${name}</${heading}><p class="row-meta"><span class="row-addr">${address}</span><span class="row-map"></span></p></div>`
         + '<span class="row-players">Checking</span>'
         + `<div class="row-ctl"><a class="row-connect" href="steam://connect/${address}" aria-label="Connect to ${name}">${icon('play')}Connect</a>`
-        + `<button type="button" class="copy-ip" data-ip="${address}" aria-label="Copy server address">${icon('copy')}</button></div>`
+        + `<button type="button" class="copy-ip" data-ip="${address}" aria-label="Copy address of ${name}">${icon('copy')}</button></div>`
         + '</div>';
 };
 

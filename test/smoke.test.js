@@ -453,6 +453,7 @@ test('server names and addresses are in the HTML before any script runs', async 
     assert.equal(servers.includes('<Server>'), false, 'server name was injected as raw HTML');
     assert.ok(servers.includes('href="steam://connect/127.0.0.1:1"'), 'connect link missing');
     assert.ok(servers.includes('aria-label="Connect to Smoke &amp; Test &lt;Server&gt;"'), 'connect link has no accessible name');
+    assert.ok(servers.includes('aria-label="Copy address of Smoke &amp; Test &lt;Server&gt;"'), 'copy button does not name its server');
     assert.ok(servers.includes('>smoke_unnamed</h4>'), 'a server without a name should show its id');
     assert.ok(servers.includes('>2024</h4>'), 'a numeric name should show as text');
     assert.equal([...servers.matchAll(/class="server-row"/g)].length, 3);

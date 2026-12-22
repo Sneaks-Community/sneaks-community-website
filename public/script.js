@@ -89,6 +89,7 @@ function updateRow(row, server) {
     row.dataset.state = state;
     row.querySelector('.row-name').textContent = name;
     row.querySelector('.row-connect').setAttribute('aria-label', `Connect to ${name}`);
+    row.querySelector('.copy-ip').setAttribute('aria-label', `Copy address of ${name}`);
     row.querySelector('.row-map').textContent = server.map && server.map !== 'N/A' ? `${server.map}` : '';
 
     let label = 'Checking';
@@ -210,7 +211,7 @@ async function copyText(text) {
 // Delegated from the section so it covers every row. The clipboard gets the bare host:port.
 function initCopyIp() {
     const status = document.getElementById('copy-status');
-    let resetTimer;
+    const resetTimers = new WeakMap();
 
     document.getElementById('servers').addEventListener('click', async (event) => {
         const button = event.target.closest('.copy-ip');
@@ -219,17 +220,20 @@ function initCopyIp() {
         const ip = button.dataset.ip;
         const copied = await copyText(ip);
         const icon = button.querySelector('use');
+        const message = copied ? `Copied ${ip}` : `Copy failed. The address is ${ip}`;
 
-        icon.setAttribute('href', icon.getAttribute('href').replace(/#.*/, copied ? '#icon-check' : '#icon-copy'));
+        icon.setAttribute('href', icon.getAttribute('href').replace(/#.*/, copied ? '#icon-check' : '#icon-x'));
         button.classList.toggle('is-copied', copied);
-        status.textContent = copied ? `Copied ${ip}` : 'Copy failed';
+        button.classList.toggle('is-failed', !copied);
+        status.textContent = message;
 
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => {
+        clearTimeout(resetTimers.get(button));
+        resetTimers.set(button, setTimeout(() => {
             icon.setAttribute('href', icon.getAttribute('href').replace(/#.*/, '#icon-copy'));
-            button.classList.remove('is-copied');
-            status.textContent = '';
-        }, 1500);
+            button.classList.remove('is-copied', 'is-failed');
+            // Another button may have announced since.
+            if (status.textContent === message) { status.textContent = ''; }
+        }, 1500));
     });
 }
 
