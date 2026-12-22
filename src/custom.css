@@ -635,7 +635,6 @@ button:focus-visible {
     .group,
     .group--flip { grid-template-columns: minmax(0, 1fr); }
     .group--flip .shot { order: 0; }
-    .shot { min-height: 0; aspect-ratio: 16 / 10; }
     .rows { padding: 4px 20px 12px; }
     .row-connect { flex: 1; height: 44px; padding: 0 10px; }
     /* A tap target never shrinks; on the narrowest phones the controls run into the players column's empty left side. */
@@ -822,6 +821,8 @@ button:focus-visible {
 
 /* Resources: panel cards with the destination in a footer strip. */
 .res { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+/* With one link configured, its card takes the whole row instead of leaving half empty. */
+.res a:only-child { grid-column: 1 / -1; }
 
 .res a {
     display: flex;

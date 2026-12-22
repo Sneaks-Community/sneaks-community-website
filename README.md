@@ -154,7 +154,7 @@ Images are optional and found by file name in `user-assets/` when the app starts
 
 | File | Shows |
 | --- | --- |
-| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit. The caption covers the bottom quarter; phones show a 16:10 strip |
+| `modes/<id>.svg`, or `modes/<id>-800.webp`, `-1600.webp`, `-2560.webp` | The panel beside that mode's servers. Any of the WebP widths may be present; browsers pick the best fit. The caption covers the bottom quarter; below 901 px wide it becomes a short strip above the servers, the caption over a band of image |
 | `hero.svg`, or `hero-1600.webp` with an optional `hero-2560.webp` | The large image beside the community name, on desktop only. Phones never download it. Shows a roughly square center crop that fades out on the left and bottom (dark theme) or from the top-right corner outward (light theme) |
 
 A mode with an image is featured: its servers get their own group with the image, and its title appears in the hero. Servers of every other mode go in a last group named More modes. With no mode images the servers form one plain list. Every featured mode adds a word to the hero, and about 3 to 4 fit. An SVG wins over WebP files of the same name.
