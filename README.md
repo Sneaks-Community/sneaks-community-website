@@ -54,6 +54,9 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list | `http://localhost:3000` |
 | `CLIENT_IP_HEADER` | Name of the header your proxy puts the real client IP in; see [Client IP resolution](#client-ip-resolution) | *unset* (TCP peer address) |
 
+Every `*_LINK` must be an absolute `http://` or `https://` URL. `STATS_LINK` and `BANS_LINK` (and `joinHelp.link.url` in
+`config.json`) may also be a path on this site, such as `/stats`. Anything else stops the app at startup with an error naming the setting.
+
 ### Client IP resolution
 
 `CLIENT_IP_HEADER` names the header the rate limiter reads the visitor's

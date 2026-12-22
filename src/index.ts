@@ -97,19 +97,39 @@ if (!communityName) {
 }
 const communityEstablished = Number(process.env.COMMUNITY_ESTABLISHED) || undefined;
 const communityAlias = (process.env.COMMUNITY_ALIAS ?? '').trim();
+
+// Links are absolute http(s) URLs; resource and join-help links may also be a path on this site.
+const isWebUrl = (value: string): boolean => {
+    try {
+        const { protocol } = new URL(value);
+        return protocol === 'http:' || protocol === 'https:';
+    } catch {
+        return false;
+    }
+};
+// "//host" and "/\host" are protocol-relative links to another site, not paths on this one.
+const isSitePath = (value: string): boolean => /^\/(?![/\\])/.test(value);
+const SITE_PATH_HINT = ' or a path on this site starting with /';
+const linkSetting = (name: string, raw: string | undefined, sitePath = false): string => {
+    const value = (raw ?? '').trim();
+    if (value === '' || isWebUrl(value) || (sitePath && isSitePath(value))) return value;
+    logger.fatal({ value }, `${name} must be an absolute http(s) URL${sitePath ? SITE_PATH_HINT : ''}`);
+    process.exit(1);
+};
+
 // Discord invite URL used by the Join Discord buttons and the Discord band.
-const discordLink = (process.env.DISCORD_LINK ?? '').trim();
+const discordLink = linkSetting('DISCORD_LINK', process.env.DISCORD_LINK);
 
 // External social/community links, injected directly into the server-rendered anchors so
 // every visitor (including no-JS) gets correct links without any client-side API call.
-const steamLink = (process.env.STEAM_LINK ?? '').trim();
-const twitchLink = (process.env.TWITCH_LINK ?? '').trim();
-const githubLink = (process.env.GITHUB_LINK ?? '').trim();
+const steamLink = linkSetting('STEAM_LINK', process.env.STEAM_LINK);
+const twitchLink = linkSetting('TWITCH_LINK', process.env.TWITCH_LINK);
+const githubLink = linkSetting('GITHUB_LINK', process.env.GITHUB_LINK);
 const profileLinks = [discordLink, steamLink, twitchLink, githubLink].filter(Boolean);
 
 // Resource link destinations (Player statistics / Ban list).
-const statsLink = (process.env.STATS_LINK ?? '').trim();
-const bansLink = (process.env.BANS_LINK ?? '').trim();
+const statsLink = linkSetting('STATS_LINK', process.env.STATS_LINK, true);
+const bansLink = linkSetting('BANS_LINK', process.env.BANS_LINK, true);
 const statsDescription = (process.env.STATS_DESCRIPTION ?? '').trim();
 const bansDescription = (process.env.BANS_DESCRIPTION ?? '').trim();
 // Shown on the resource cards; a link that is not an absolute URL shows none.
@@ -194,6 +214,8 @@ const { joinHelp } = config;
 if (joinHelp !== undefined) {
     if (!isText(joinHelp.text)) failConfig('joinHelp.text must be a non-empty string');
     if (joinHelp.link !== undefined && (!isText(joinHelp.link.label) || !isText(joinHelp.link.url))) failConfig('joinHelp.link needs a non-empty label and url');
+    const joinUrl = joinHelp.link?.url.trim() ?? '';
+    if (joinUrl && !isWebUrl(joinUrl) && !isSitePath(joinUrl)) failConfig(`joinHelp.link.url must be an absolute http(s) URL${SITE_PATH_HINT}`);
 }
 const moreModes = config.moreModes ?? {};
 for (const key of ['title', 'description'] as const) {

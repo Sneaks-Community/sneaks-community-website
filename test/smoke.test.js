@@ -601,6 +601,24 @@ test('the server refuses to start on a server naming a mode that does not exist'
     assert.match(log, /servers\[0\]\.mode/);
 });
 
+test('the server refuses to start on a link it cannot open, naming the setting', async () => {
+    const invalid = [
+        ['STEAM_LINK', 'steamcommunity.com/groups/smoke'],
+        ['DISCORD_LINK', 'javascript:alert(1)'],
+        ['GITHUB_LINK', '/smoke'],
+        ['STATS_LINK', '//elsewhere.example/stats'],
+        ['BANS_LINK', 'ftp://bans.example/'],
+    ];
+    for (const [name, value] of invalid) {
+        const { code, log } = await startup({ ...childEnv, [name]: value });
+        assert.equal(code, 1, `${name}=${value} should stop startup`);
+        assert.match(log, new RegExp(`${name} must be an absolute http\\(s\\) URL`));
+    }
+    const join = await startupWith('bad-join-link', { joinHelp: { text: 'Join', link: { label: 'Get it', url: 'store.example/app' } } });
+    assert.equal(join.code, 1);
+    assert.match(join.log, /joinHelp\.link\.url must be an absolute http\(s\) URL or a path on this site/);
+});
+
 test('rule groups come from config.json, numbered and escaped', async () => {
     const body = await (await fetch(`${base}/`)).text();
     const rules = /<section id="rules"[\s\S]*?<\/section>/.exec(body)?.[0];
