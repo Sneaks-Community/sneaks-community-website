@@ -1,27 +1,49 @@
 // Shared by every page (homepage + 404): theme toggles, phone menu, footer year.
 // Loaded before each page's own script; homepage behaviour lives in script.js.
 
-// Theme Initialization and Logic
+// Theme buttons cycle the preference (set on <html> by theme-init.js) and are labelled with the next step.
+const THEME_STEPS = new Map([
+    ['device', { next: 'light', action: 'Switch to light theme' }],
+    ['light', { next: 'dark', action: 'Switch to dark theme' }],
+    ['dark', { next: 'device', action: 'Use device theme' }],
+]);
+
 function initTheme() {
-    const htmlClassList = document.documentElement.classList;
-    const getSystemTheme = () => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    const applyTheme = (theme) => { htmlClassList.toggle('dark', theme === 'dark'); };
+    const root = document.documentElement;
+    const deviceDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const buttons = document.querySelectorAll('[data-theme-toggle]');
 
-    applyTheme(window.safeStorage.get('theme') || getSystemTheme());
+    const applyTheme = (preference) => {
+        root.dataset.themePref = preference;
+        root.classList.toggle('dark', preference === 'dark' || (preference === 'device' && deviceDark.matches));
+        const { action } = THEME_STEPS.get(preference);
+        buttons.forEach((button) => {
+            const label = button.querySelector('.theme-label');
+            if (label) {
+                label.textContent = action;
+            } else {
+                button.setAttribute('aria-label', action);
+                button.title = action;
+            }
+        });
+    };
 
-    // Follow the device until the visitor picks a theme.
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-        if (!window.safeStorage.get('theme')) {
-            applyTheme(e.matches ? 'dark' : 'light');
-        }
+    applyTheme(THEME_STEPS.has(root.dataset.themePref) ? root.dataset.themePref : 'device');
+
+    deviceDark.addEventListener('change', () => {
+        if (root.dataset.themePref === 'device') { applyTheme('device'); }
     });
 
-    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+    buttons.forEach((button) => {
         button.addEventListener('click', () => {
-            const newTheme = htmlClassList.contains('dark') ? 'light' : 'dark';
+            const { next } = THEME_STEPS.get(root.dataset.themePref);
             const commit = () => {
-                window.safeStorage.set('theme', newTheme);
-                applyTheme(newTheme);
+                if (next === 'device') {
+                    window.safeStorage.remove('theme');
+                } else {
+                    window.safeStorage.set('theme', next);
+                }
+                applyTheme(next);
             };
 
             // Marks the icon box; CSS spins the icon inside it.
@@ -37,7 +59,6 @@ function initTheme() {
                 return;
             }
             const rect = button.getBoundingClientRect();
-            const root = document.documentElement;
             root.style.setProperty('--vt-x', `${rect.left + rect.width / 2}px`);
             root.style.setProperty('--vt-y', `${rect.top + rect.height / 2}px`);
             document.startViewTransition(commit);

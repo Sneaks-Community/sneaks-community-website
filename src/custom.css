@@ -335,6 +335,12 @@ button:focus-visible {
     color: var(--link);
 }
 
+/* Theme buttons show the active preference, which theme-init.js sets on <html> before first paint. */
+.theme-icon { display: none; }
+:root[data-theme-pref="device"] .theme-icon--device,
+:root[data-theme-pref="light"] .theme-icon--light,
+:root[data-theme-pref="dark"] .theme-icon--dark { display: block; }
+
 .menu-theme {
     margin-top: 16px;
     display: flex;

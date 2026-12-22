@@ -32,9 +32,10 @@
                 {{#ruleGroups}}<a href="/#rules" class="nav-link">Rules</a>{{/ruleGroups}}
             </div>
             <div class="nav-right">
-                <button type="button" data-theme-toggle class="icon-btn theme-desk" aria-label="Toggle theme">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+                <button type="button" data-theme-toggle class="icon-btn theme-desk" aria-label="Change theme">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="theme-icon theme-icon--device"><use href="/icons.svg#icon-monitor"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="theme-icon theme-icon--light"><use href="/icons.svg#icon-sun"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="theme-icon theme-icon--dark"><use href="/icons.svg#icon-moon"/></svg>
                 </button>
                 {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
@@ -58,10 +59,11 @@
         </a>{{/discordLink}}
         <button type="button" data-theme-toggle class="menu-theme">
             <span class="icon-btn" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="hidden dark:block"><use href="/icons.svg#icon-moon"/></svg>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="dark:hidden"><use href="/icons.svg#icon-sun"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="theme-icon theme-icon--device"><use href="/icons.svg#icon-monitor"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="theme-icon theme-icon--light"><use href="/icons.svg#icon-sun"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="theme-icon theme-icon--dark"><use href="/icons.svg#icon-moon"/></svg>
             </span>
-            <span class="hidden dark:inline">Switch to light theme</span><span class="dark:hidden">Switch to dark theme</span>
+            <span class="theme-label">Change theme</span>
         </button>
     </div>
 
