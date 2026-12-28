@@ -58,7 +58,7 @@ const umamiStub = http.createServer((req, res) => {
         umamiRequests.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() });
         if (req.method === 'POST' && req.url === '/base/api/send') {
             let url = '';
-            try { url = JSON.parse(Buffer.concat(chunks).toString()).payload?.url ?? ''; } catch { /* not JSON */ }
+            try { url = new URL(JSON.parse(Buffer.concat(chunks).toString()).payload.url, 'http://stub').pathname; } catch { /* no page address */ }
             res.setHeader('Content-Type', url.startsWith('/upstream-') ? 'text/html; charset=utf-8' : 'application/json');
             res.setHeader('Cache-Control', 'public, max-age=999999');
             res.setHeader('Set-Cookie', 'umami=1');
@@ -116,6 +116,7 @@ let main;
 let plain;
 let tracked;
 let trackedEnv;
+let everyLink;
 let childEnv;
 let base;
 let plainBase;
@@ -223,10 +224,13 @@ before(async () => {
     // No Discord link: the shared stub's request log belongs to the Discord test.
     trackedEnv = { ...childEnv, DISCORD_LINK: '', CLIENT_IP_HEADER: 'X-Forwarded-For', UMAMI_URL: umamiUrl, UMAMI_WEBSITE_ID: UMAMI_ID, UMAMI_RECORDER: 'true' };
     tracked = await serve(trackedEnv, TEST_CONFIG);
+    // Every optional link, and a server id that needs escaping.
+    const odd = { id: 'odd "&\'<id>', host: '127.0.0.1', port: 9, type: 'csgo', mode: 'smoke-plain' };
+    everyLink = await serve({ ...trackedEnv, DISCORD_LINK: 'https://example.com/chat', TWITCH_LINK: 'https://twitch.tv/x', GITHUB_LINK: 'https://github.com/x', STATS_LINK: '/stats', BANS_LINK: '/bans', ABOUT_PARAGRAPH_1: 'About' }, { ...TEST_CONFIG, servers: [...TEST_CONFIG.servers, odd] });
 });
 
 after(async () => {
-    await Promise.all([main?.stop(), plain?.stop(), tracked?.stop()]);
+    await Promise.all([main?.stop(), plain?.stop(), tracked?.stop(), everyLink?.stop()]);
     if (temporaryDirectory) {
         fs.rmSync(temporaryDirectory, { recursive: true, force: true });
     }
@@ -720,6 +724,9 @@ const umamiPost = (target, path, body, headers = {}) => fetch(`${target}${path}`
     body: typeof body === 'string' ? body : JSON.stringify(body),
 });
 const trackerEvent = (payload = {}) => ({ type: 'event', payload: { website: UMAMI_ID, hostname: 'smoke.example', url: '/', ...payload } });
+// The same event as the server forwards it.
+const forwardedEvent = (payload = {}) => ({ type: 'event', payload: { website: UMAMI_ID, hostname: 'smoke.example', url: 'https://smoke.example/', title: COMMUNITY_NAME, ...payload } });
+const lastForwarded = () => JSON.parse(umamiRequests.at(-1).body);
 const recording = (payload = {}) => ({ type: 'record', payload: { website: UMAMI_ID, events: [{ type: 2 }], ...payload } });
 
 test('without UMAMI_* nothing is proxied under /a', async () => {
@@ -760,7 +767,7 @@ test('events reach Umami with the visitor address, agent and session token, and 
     const sent = umamiRequests.at(-1);
     assert.equal(sent.method, 'POST');
     assert.equal(sent.url, '/base/api/send');
-    assert.deepEqual(JSON.parse(sent.body), trackerEvent());
+    assert.deepEqual(JSON.parse(sent.body), forwardedEvent());
     assert.equal(sent.headers['x-forwarded-for'], '2.2.2.2', 'a client-supplied address reached Umami');
     assert.equal(sent.headers['user-agent'], 'smoke-agent');
     assert.equal(sent.headers['x-umami-cache'], 'aaa.bbb.ccc');
@@ -942,20 +949,114 @@ test('each visitor has their own rate limits', async () => {
         const { headers } = await umamiPost(tracked.base, path, body, { 'X-Forwarded-For': address });
         return [headers.get('ratelimit-limit'), headers.get('ratelimit-remaining')];
     };
-    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['900', '899']);
-    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['900', '898']);
-    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.2'), ['900', '899'], 'one visitor used up another\'s budget');
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['300', '299']);
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['300', '298']);
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.2'), ['300', '299'], 'one visitor used up another\'s budget');
     assert.deepEqual(await left('/a/api/record', recording(), '10.4.4.1'), ['3000', '2999']);
 });
 
 test('ingest forwards only the fields the tracker sends', async () => {
-    const allowed = { website: UMAMI_ID, hostname: 'smoke.example', language: 'en-US', referrer: '/from', screen: '1x1', title: 'T', url: '/', name: 'connect', data: { server: 'x' }, lcp: 1, inp: 2, cls: 0.1, fcp: 3, ttfb: 4 };
+    const visit = { website: UMAMI_ID, hostname: 'smoke.example', language: 'en-US', referrer: '/from', screen: '1x1', title: COMMUNITY_NAME, url: 'https://smoke.example/' };
     const spoofed = { ip: '1.2.3.4', userAgent: 'evil', browser: 'b', os: 'o', device: 'd', timestamp: 1, id: 'distinct', salt: 's', link: OTHER_ID, pixel: OTHER_ID, tag: 't', extra: 'x' };
-    for (const type of ['event', 'identify', 'performance']) {
-        const res = await umamiPost(tracked.base, '/a/api/send', { type, payload: { ...allowed, ...spoofed } });
+    for (const [type, own] of [
+        ['event', { name: 'connect', data: { server: 'smoke_test' } }],
+        ['identify', { data: { theme: 'dark', reducedMotion: true } }],
+        ['performance', { lcp: 1, inp: 2, cls: 0.1, fcp: 3, ttfb: 4 }],
+    ]) {
+        const res = await umamiPost(tracked.base, '/a/api/send', { type, payload: { ...visit, ...own, ...spoofed } });
         assert.equal(res.status, 200, `${type} was refused`);
-        assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { type, payload: allowed });
+        assert.deepEqual(lastForwarded(), { type, payload: { ...visit, ...own } });
     }
+});
+
+test('ingest refuses events this site never sends', async () => {
+    const before = umamiRequests.length;
+    for (const name of ['buy-now', '', 'Connect', 'connect" data-x="', 7, null, ['connect']]) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ name }))).status, 400, `an event named ${JSON.stringify(name)} was taken`);
+    }
+    for (const url of [undefined, 7, 'javascript:alert(1)', 'data:text/html,x', 'http://']) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url }))).status, 400, `a page view of ${String(url)} was taken`);
+    }
+    const report = { version: 1, website: UMAMI_ID, eventId: OTHER_ID, name: 'Error', message: 'boom', url: '/' };
+    for (const broken of [{ eventId: 'x' }, { name: '' }, { message: undefined }, { version: 2 }]) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', { type: 'error', payload: { ...report, ...broken } })).status, 400, `an error report with ${JSON.stringify(broken)} was taken`);
+    }
+    assert.equal(umamiRequests.length, before, 'a made-up event reached Umami');
+});
+
+test('made-up details are dropped and the event still counts', async () => {
+    const fake = { server: 'nope', mode: ['smoke-featured'], placement: { nav: 1 }, link: 'nope', to: 'nope', section: 'nope', state: null, players: 'lots', result: 'nope', theme: 'nope', colorScheme: 'nope', reducedMotion: 'nope', reason: 'x'.repeat(501), extra: 'x' };
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ name: 'connect', data: fake, hostname: 'evil.example', title: 'Buy now', language: '<b>', screen: 'huge', referrer: 'javascript:alert(1)' }))).status, 200);
+    assert.deepEqual(lastForwarded(), forwardedEvent({ name: 'connect', data: {} }));
+    // One bad detail does not take the good ones with it, e.g. from a tab older than a config change.
+    await umamiPost(tracked.base, '/a/api/send', trackerEvent({ name: 'connect', data: { server: 'removed_server', mode: 'smoke-featured', state: 'online', players: '12' } }));
+    assert.deepEqual(lastForwarded().payload.data, { mode: 'smoke-featured', state: 'online', players: '12' });
+    await umamiPost(tracked.base, '/a/api/send', { type: 'performance', payload: { ...trackerEvent().payload, lcp: 1e300, inp: -1, cls: 'x', fcp: 0, ttfb: 12.5 } });
+    assert.deepEqual(lastForwarded(), { ...forwardedEvent({ fcp: 0, ttfb: 12.5 }), type: 'performance' });
+});
+
+test('real visits with unusual details arrive as they were', async () => {
+    const { hostname: address, origin } = new URL(tracked.base);
+    const cases = {
+        'the www address': { hostname: 'www.smoke.example', url: 'https://www.smoke.example/' },
+        'the address the request used': { hostname: address, url: `${origin}/` },
+        'campaign tags': { url: 'https://smoke.example/?utm_source=discord&utm_campaign=caf%C3%A9%20%26%20more&fbclid=IwAR0' },
+        'a broken link': { url: 'https://smoke.example//old%20page/x.php?id=1', title: `Page Not Found | ${COMMUNITY_NAME}` },
+        'the index by name': { url: 'https://smoke.example/index.html' },
+        'an Android app': { referrer: 'android-app://com.google.android.gm/' },
+        'a search engine': { referrer: 'https://www.google.com/' },
+        'no referrer': { referrer: '' },
+        'a language with a script': { language: 'zh-Hant-TW' },
+        'a language with a region number': { language: 'es-419' },
+        'a language with extensions': { language: 'ar-EG-u-nu-latn' },
+        'a Linux language': { language: 'en-US@posix' },
+        'an empty screen': { screen: '0x0' },
+        'an ultrawide screen': { screen: '10240x4320' },
+        'no optional details': {},
+    };
+    for (const [name, details] of Object.entries(cases)) {
+        const sent = forwardedEvent(details);
+        const res = await umamiPost(tracked.base, '/a/api/send', sent);
+        assert.equal(res.status, 200, `${name} was refused`);
+        assert.deepEqual(lastForwarded(), sent, name);
+    }
+});
+
+test('details a browser changed are put right, not refused', async () => {
+    const cases = {
+        'Google Translate': [
+            { hostname: 'smoke-example.translate.goog', url: 'https://smoke-example.translate.goog/?_x_tr_sl=en&_x_tr_tl=fr', title: 'Communauté de test', language: 'fr' },
+            { url: 'https://smoke.example/?_x_tr_sl=en&_x_tr_tl=fr', language: 'fr' },
+        ],
+        'a translated 404 title': [{ url: 'https://smoke.example/nope', title: 'Seite nicht gefunden' }, { url: 'https://smoke.example/nope', title: `Page Not Found | ${COMMUNITY_NAME}` }],
+        'an anchor': [{ url: 'https://smoke.example/#rules' }, {}],
+        'a language tag Umami would reject': [{ language: `en-${'x'.repeat(40)}` }, {}],
+        'a fractional screen': [{ screen: '1920.5x1080' }, {}],
+        'details of the wrong type': [{ language: null, screen: 5, referrer: {}, title: [], hostname: 9, data: 'x' }, {}],
+    };
+    for (const [name, [sent, expected]] of Object.entries(cases)) {
+        const res = await umamiPost(tracked.base, '/a/api/send', trackerEvent(sent));
+        assert.equal(res.status, 200, `${name} was refused`);
+        assert.deepEqual(lastForwarded(), forwardedEvent(expected), name);
+    }
+});
+
+test('event titles match the pages', async () => {
+    for (const path of ['/', '/index.html', '/nope']) {
+        const html = await (await fetch(`${tracked.base}${path}`, { headers: { Accept: 'text/html' } })).text();
+        await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: path }));
+        assert.equal(lastForwarded().payload.title, /<title>([^<]*)</.exec(html)[1], path);
+    }
+});
+
+test('Connect and Discord clicks have a lower limit of their own', async () => {
+    const send = async (name, address) => (await umamiPost(everyLink.base, '/a/api/send', trackerEvent({ name }), { 'X-Forwarded-For': address })).status;
+    for (let click = 0; click < 60; click++) { assert.equal(await send(click % 2 ? 'connect' : 'join-discord', '10.7.7.1'), 200, `click ${String(click + 1)}`); }
+    const before = umamiRequests.length;
+    assert.equal(await send('connect', '10.7.7.1'), 429);
+    assert.equal(umamiRequests.length, before, 'a click over the limit reached Umami');
+    assert.equal(await send('nav', '10.7.7.1'), 200, 'other events were limited too');
+    assert.equal(await send('connect', '10.7.7.2'), 200, 'another visitor was limited');
 });
 
 test('ingest refuses events for another website', async () => {
@@ -996,7 +1097,10 @@ test('error reports get the server\'s timestamp', async () => {
 test('recorder uploads are held to the configured website', async () => {
     const before = umamiRequests.length;
     assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ website: OTHER_ID }))).status, 400);
-    assert.equal(umamiRequests.length, before, 'a recording for another website reached Umami');
+    for (const events of [undefined, {}, 'x']) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ events }))).status, 400, `events of ${JSON.stringify(events)} were taken`);
+    }
+    assert.equal(umamiRequests.length, before, 'a recording for another website, or with no events, reached Umami');
     for (const type of ['record', 'heatmap']) {
         assert.equal((await umamiPost(tracked.base, '/a/api/record', { ...recording({ timestamp: 5, extra: 'x' }), type })).status, 200);
         assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { ...recording(), type });
@@ -1126,7 +1230,7 @@ test('bodies and replies sent a byte at a time cannot exhaust memory', async () 
 });
 
 test('a body nested too deeply to forward is refused without an error log', async () => {
-    const nested = `${'{"0":'.repeat(3000)}1${'}'.repeat(3000)}`;
+    const nested = `[${'{"0":'.repeat(3000)}1${'}'.repeat(3000)}]`;
     for (const [path, type, field] of [['/a/api/send', 'event', 'url'], ['/a/api/record', 'record', 'events']]) {
         assert.equal((await umamiPost(tracked.base, path, `{"type":"${type}","payload":{"website":"${UMAMI_ID}","${field}":${nested}}}`)).status, 400, path);
     }
@@ -1221,29 +1325,36 @@ test('no spelling of a proxy path puts its refusals in the default log', async (
     assert.equal(/"statusCode":415/.test(tracked.log()), false, 'a client-paced 415 reached the default log');
 });
 
-test('event data is held to what this site sends', async () => {
-    const forwardedData = async (type, data) => {
-        assert.equal((await umamiPost(tracked.base, '/a/api/send', { type, payload: { website: UMAMI_ID, url: '/', data } })).status, 200);
-        return JSON.parse(umamiRequests.at(-1).body).payload.data;
-    };
-    const flood = Object.fromEntries(Array.from({ length: 6000 }, (_, i) => [`k${String(i)}`, 1]));
-    for (const type of ['event', 'identify']) {
-        assert.deepEqual(await forwardedData(type, { ...flood, server: 'one', players: 3, reducedMotion: false, revenue: 5, currency: 'USD' }), { server: 'one', players: 3, reducedMotion: false });
-        assert.deepEqual(await forwardedData(type, { server: { deep: { deeper: 1 } }, mode: ['a'], state: null, reason: 'r'.repeat(501), to: 'rules' }), { to: 'rules' });
+test('every event in the markup is accepted with all its data', async () => {
+    const unescape = (text) => text.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+    let count = 0;
+    for (const target of [tracked.base, everyLink.base]) {
+        for (const page of ['/', '/nope']) {
+            const html = await (await fetch(`${target}${page}`, { headers: { Accept: 'text/html' } })).text();
+            for (const [tag, name] of html.matchAll(/<[^>]* data-umami-event="([^"]*)"[^>]*>/g)) {
+                // Built as Umami's tracker builds it.
+                const data = Object.fromEntries([...tag.matchAll(/ data-umami-event-([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, unescape(value)]));
+                count++;
+                const res = await umamiPost(target, '/a/api/send', trackerEvent({ name, data }), { 'X-Forwarded-For': `10.20.${String(count >> 8)}.${String(count & 255)}` });
+                assert.equal(res.status, 200, `${tag} was refused`);
+                assert.deepEqual([lastForwarded().payload.name, lastForwarded().payload.data], [name, data], tag);
+            }
+        }
     }
-    assert.equal(await forwardedData('event', ['a']), undefined);
-    assert.equal(await forwardedData('event', 'text'), undefined);
+    assert.ok(count > 40, `only ${String(count)} events found`);
 });
 
-test('every event attribute on the pages survives the data rules', async () => {
-    const keys = new Set();
-    for (const page of ['/', '/nope']) {
-        for (const [, key] of (await pageHtml(page)).matchAll(/data-umami-event-([a-z]+)=/g)) { keys.add(key); }
+test('every event the page scripts send is accepted with all its data', async () => {
+    for (const [name, data] of [
+        ['copy-address', { server: 'smoke_test', result: 'copied' }], ['copy-address', { server: 'smoke_test', result: 'failed' }],
+        ['section', { section: 'servers' }], ['section', { section: 'mode-smoke-featured' }], ['section', { section: 'rules' }],
+        ['theme', { theme: 'device' }], ['theme', { theme: 'light' }], ['theme', { theme: 'dark' }], ['menu-open', undefined],
+        ['status-error', { reason: 'API responded 502' }], ['status-error', { reason: 'NetworkError when attempting to fetch resource.' }], ['status-error', { reason: 'Délai dépassé 時間切れ' }],
+        ...['online', 'offline', 'pending', 'unknown'].map((state) => ['connect', { server: 'smoke_test', state, players: '0' }]),
+    ]) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ name, data }))).status, 200, name);
+        assert.deepEqual([lastForwarded().payload.name, lastForwarded().payload.data], [name, data]);
     }
-    assert.ok(keys.size >= 4, 'no event attributes found');
-    const data = Object.fromEntries([...keys].map((key) => [key, 'x']));
-    await umamiPost(tracked.base, '/a/api/send', trackerEvent({ data }));
-    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body).payload.data, data);
 });
 
 test('a malformed session token is dropped', async () => {

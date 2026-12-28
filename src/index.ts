@@ -668,19 +668,56 @@ const readBody = (req: express.Request, maxBytes: number, deadlineMs: number): P
     req.on('data', onData).on('end', onEnd).on('error', settle).on('close', onClose);
 });
 
-// The tracker's fields per payload type. Umami's ingest also takes ip, userAgent, browser, os, device,
-// timestamp, link and pixel, which would let a client pose as another visitor, time or site.
-const EVENT_FIELDS = ['website', 'hostname', 'language', 'referrer', 'screen', 'title', 'url', 'name', 'data', 'lcp', 'inp', 'cls', 'fcp', 'ttfb'];
-const ERROR_FIELDS = ['version', 'website', 'eventId', 'timestamp', 'name', 'message', 'stack', 'handled', 'url', 'language', 'screen'];
-const RECORD_FIELDS = ['website', 'events'];
-const SEND_TYPES = new Map([['event', EVENT_FIELDS], ['identify', EVENT_FIELDS], ['performance', EVENT_FIELDS], ['error', ERROR_FIELDS]]);
-const RECORD_TYPES = new Map([['record', RECORD_FIELDS], ['heatmap', RECORD_FIELDS]]);
-// Every data key the pages send. Umami stores a row per key, so others are dropped: add new ones here.
-const DATA_KEYS = ['server', 'mode', 'state', 'players', 'result', 'placement', 'link', 'to', 'section', 'theme', 'colorScheme', 'reducedMotion', 'reason'];
-const MAX_DATA_TEXT = 500;
+// What the site's own pages can send, field by field. A value that fails its rule is dropped and the rest
+// kept, so an odd browser or an old tab still counts. Umami's ingest also takes ip, userAgent, timestamp
+// and more, which would let a client pose as another visitor, time or site; no rule means never forwarded.
+const textUpTo = (maxLength: number) => (value: unknown): boolean => typeof value === 'string' && value.length <= maxLength;
+type Rules = Record<string, ReturnType<typeof textUpTo>>;
+const matches = (pattern: RegExp) => (value: unknown): boolean => typeof value === 'string' && pattern.test(value);
+const isUpTo = (max: number) => (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= max;
+/** @returns whether a page carries the attribute with this value; both are compared escaped. */
+const isOnPage = (attribute: string) => (value: unknown): boolean => {
+    if (typeof value !== 'string') return false;
+    const markup = ` ${attribute}="${escapeHtml(value)}"`;
+    return renderedIndexHtml.includes(markup) || rendered404Html.includes(markup);
+};
+const isReferrer = (value: unknown): boolean => typeof value === 'string' && URL.canParse(value, siteUrl)
+    && ['http:', 'https:', 'android-app:', 'ios-app:'].includes(new URL(value, siteUrl).protocol);
+
+const DATA_RULES: Rules = {
+    server: isOnPage('data-umami-event-server'),
+    mode: isOnPage('data-umami-event-mode'),
+    placement: isOnPage('data-umami-event-placement'),
+    link: isOnPage('data-umami-event-link'),
+    to: isOnPage('data-umami-event-to'),
+    section: isOnPage('id'),
+    // Set by the page scripts, so new ones are added here.
+    state: matches(/^(?:online|offline|pending|unknown)$/),
+    players: matches(/^\d{1,5}$/),
+    result: matches(/^(?:copied|failed)$/),
+    theme: matches(/^(?:device|light|dark)$/),
+    colorScheme: matches(/^(?:light|dark)$/),
+    reducedMotion: (value) => typeof value === 'boolean',
+    reason: textUpTo(500),
+};
+const SCRIPT_EVENTS = ['copy-address', 'section', 'theme', 'menu-open', 'status-error'];
+const isMarkupEvent = isOnPage('data-umami-event');
+const isEventName = (value: unknown): boolean => isMarkupEvent(value) || SCRIPT_EVENTS.includes(value as string);
+const CLICK_EVENTS = ['connect', 'join-discord'];
+
+// The limits are Umami's own: past them it refuses the whole event.
+const BROWSER_RULES: Rules = { language: matches(/^[\w@.-]{1,35}$/), screen: matches(/^\d{1,5}x\d{1,5}$/) };
+const VISIT_RULES: Rules = { ...BROWSER_RULES, referrer: isReferrer };
+const METRIC_RULES: Rules = { lcp: isUpTo(60_000), inp: isUpTo(60_000), cls: isUpTo(100), fcp: isUpTo(60_000), ttfb: isUpTo(60_000) };
+const REQUIRED_ERROR_RULES: Rules = { version: (value) => value === 1, eventId: matches(UUID_RE), name: (value) => value !== '' && textUpTo(200)(value), message: textUpTo(2000) };
+const ERROR_RULES: Rules = { ...BROWSER_RULES, ...REQUIRED_ERROR_RULES, stack: textUpTo(16_000), handled: (value) => typeof value === 'boolean' };
+const RECORD_RULES: Rules = { events: Array.isArray };
+const SEND_TYPES = new Map([['event', { ...VISIT_RULES, name: isEventName }], ['identify', VISIT_RULES], ['performance', { ...VISIT_RULES, ...METRIC_RULES }], ['error', ERROR_RULES]]);
+const RECORD_TYPES = new Map([['record', RECORD_RULES], ['heatmap', RECORD_RULES]]);
 
 interface IngestPolicy {
-    types: ReadonlyMap<string, readonly string[]>;
+    types: ReadonlyMap<string, Rules>;
+    clickLimiter?: express.RequestHandler;
     websiteId: string;
     maxBodyBytes: number;
     deadlineMs: number;
@@ -689,32 +726,55 @@ interface IngestPolicy {
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isDataValue = (value: unknown): boolean =>
-    typeof value === 'boolean' || Number.isFinite(value) || (typeof value === 'string' && value.length <= MAX_DATA_TEXT);
+const keepValid = (values: Record<string, unknown>, rules: Rules): Record<string, unknown> =>
+    // eslint-disable-next-line security/detect-object-injection -- own keys of a fixed table
+    Object.fromEntries(Object.entries(values).filter(([key, value]) => Object.hasOwn(rules, key) && rules[key](value)));
 
-/** @returns the body to forward, or null when it is not a tracker payload for this website. */
-const sanitizeIngest = (raw: Uint8Array, policy: IngestPolicy): string | null => {
-    let parsed: unknown;
+const siteHost = new URL(siteUrl).hostname;
+const bareHost = (host: string): string => host.replace(/^www\./, '');
+
+/** @returns the page view fields, corrected to a page this site serves, or null when `url` is no page address. */
+const describePage = (payload: Record<string, unknown>, requestHost: string): { hostname: string; url: string; title: string } | null => {
+    if (typeof payload.url !== 'string' || !URL.canParse(payload.url, siteUrl)) return null;
+    const url = new URL(payload.url, siteUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    // A translation proxy shows the site under its own address and a translated title.
+    const claimed = payload.hostname;
+    const hostname = typeof claimed === 'string' && (claimed === requestHost || bareHost(claimed) === bareHost(siteHost)) ? claimed : siteHost;
+    url.hostname = hostname;
+    url.hash = '';
+    return { hostname, url: url.href, title: /^\/(?:index\.html)?$/i.test(url.pathname) ? metaTitle : `Page Not Found | ${communityName}` };
+};
+
+interface CleanEvent {
+    body: string;
+    isClick: boolean;
+}
+
+/** @returns the event to forward, or null when it is nothing this site's pages send. */
+const cleanEvent = (raw: Uint8Array, policy: IngestPolicy, requestHost: string): CleanEvent | null => {
     try {
-        parsed = JSON.parse(Buffer.from(raw).toString('utf8'));
+        const parsed: unknown = JSON.parse(Buffer.from(raw).toString('utf8'));
+        if (!isPlainObject(parsed) || typeof parsed.type !== 'string' || !isPlainObject(parsed.payload)) return null;
+        const { type, payload } = parsed;
+        const rules = policy.types.get(type);
+        if (!rules || payload.website !== policy.websiteId) return null;
+        const clean = { website: policy.websiteId, ...keepValid(payload, rules) };
+        if (policy.types === RECORD_TYPES) return 'events' in clean ? { body: JSON.stringify({ type, payload: clean }), isClick: false } : null;
+
+        const page = describePage(payload, requestHost);
+        if (!page) return null;
+        if (type === 'error') {
+            if (!Object.keys(REQUIRED_ERROR_RULES).every((key) => key in clean)) return null;
+            // Umami requires a timestamp; the server's clock stops a client from backdating reports.
+            return { body: JSON.stringify({ type, payload: { ...clean, url: new URL(page.url).pathname, timestamp: Date.now() } }), isClick: false };
+        }
+        // Only a page view has no name.
+        if (type === 'event' && payload.name !== undefined && !('name' in clean)) return null;
+        const data = type !== 'performance' && isPlainObject(payload.data) ? { data: keepValid(payload.data, DATA_RULES) } : {};
+        return { body: JSON.stringify({ type, payload: { ...clean, ...page, ...data } }), isClick: type === 'event' && CLICK_EVENTS.includes(payload.name as string) };
     } catch {
-        return null;
-    }
-    if (!isPlainObject(parsed) || typeof parsed.type !== 'string' || !isPlainObject(parsed.payload)) return null;
-    const fields = policy.types.get(parsed.type);
-    if (!fields || parsed.payload.website !== policy.websiteId) return null;
-    const payload = Object.fromEntries(Object.entries(parsed.payload).filter(([key]) => fields.includes(key)));
-    if (isPlainObject(payload.data)) {
-        payload.data = Object.fromEntries(Object.entries(payload.data).filter(([key, value]) => DATA_KEYS.includes(key) && isDataValue(value)));
-    } else {
-        delete payload.data;
-    }
-    // Umami requires it on error reports; the server's clock stops a client from backdating them.
-    if (parsed.type === 'error') payload.timestamp = Date.now();
-    try {
-        return JSON.stringify({ type: parsed.type, payload });
-    } catch {
-        return null; // nested too deeply for stringify, though parse took it
+        return null; // not JSON, or nested too deeply to write back
     }
 };
 
@@ -802,12 +862,17 @@ const umamiProxy = (upstreamUrl: string, ingest?: IngestPolicy) => async (req: e
             refuse(res, error instanceof BodyRefused ? error.status : 400);
             return;
         }
-        const forwarded = sanitizeIngest(raw, ingest);
-        if (forwarded === null) {
+        const event = cleanEvent(raw, ingest, req.hostname);
+        if (!event) {
             refuse(res, 400);
             return;
         }
-        body = forwarded;
+        if (event.isClick && ingest.clickLimiter) {
+            // Over the limit, it answers 429 itself.
+            await ingest.clickLimiter(req, res, () => undefined);
+            if (res.headersSent) return;
+        }
+        body = event.body;
     }
 
     const headers = new Headers();
@@ -859,10 +924,11 @@ if (umami) {
         legacyHeaders: false,
         keyGenerator: clientKey,
     });
-    // Well above a real visit: a few events per page view.
-    const trackerLimiter = umamiLimiter(900);
+    // About 20 page views scrolled to the bottom, or 100 reloads. Clicks are what a prankster would inflate.
+    const trackerLimiter = umamiLimiter(300);
+    const clickLimiter = umamiLimiter(60);
     const trackerSlot = inFlightCap(64, 16);
-    app.post(`${UMAMI_PATH}/api/send`, trackerLimiter, trackerSlot(umamiProxy(`${umami.url}/api/send`, { types: SEND_TYPES, websiteId: umami.websiteId, maxBodyBytes: UMAMI_MAX_BODY_BYTES, deadlineMs: UMAMI_SEND_DEADLINE_MS })));
+    app.post(`${UMAMI_PATH}/api/send`, trackerLimiter, trackerSlot(umamiProxy(`${umami.url}/api/send`, { types: SEND_TYPES, clickLimiter, websiteId: umami.websiteId, maxBodyBytes: UMAMI_MAX_BODY_BYTES, deadlineMs: UMAMI_SEND_DEADLINE_MS })));
     if (umami.recorder) {
         // A recorded page view uploads up to ~210 times in Umami's 5-minute cap; kept apart so
         // recordings never use up the tracker's budget.

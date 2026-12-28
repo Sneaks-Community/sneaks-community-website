@@ -108,12 +108,22 @@ an Umami instance you already run.
   the Umami you run, as long as that is v3.
 - **Only ingest is reachable.** Those paths are the only ones forwarded; Umami's dashboard, login and
   API answer 404 here, so Umami never needs to be on the internet.
+- **Only this site's events are accepted.** An event must have a name this site uses, and its details must
+  match the pages: real servers, modes, buttons and sections, this site's address and page titles. A
+  detail that doesn't match is dropped or corrected and the event still counts, so unusual browsers,
+  translated pages and old tabs aren't lost. Four details stay free text, because real ones vary: the
+  referrer, the address's query string, the path of a missing page, and error messages. Events you add to
+  the pages' markup are accepted by themselves; ones sent from a script go in `SCRIPT_EVENTS` and
+  `DATA_RULES` in [`src/index.ts`](src/index.ts). Pages you add yourself in `user-assets/` carry no tracker.
 - **An event can't override who sent it.** Umami's ingest also accepts an `ip`, user agent, device,
-  timestamp or another website's id in the event itself. The proxy forwards only the fields and event
-  data this site sends, rejects events for any website but yours, refuses cross-site and non-JSON
-  posts, and puts the server's time on error reports. The visitor's address is then only as trustworthy
-  as [`CLIENT_IP_HEADER`](#client-ip-resolution): if the app can be reached without going through the
-  proxy that sets that header, a visitor can send it themselves.
+  timestamp or another website's id in the event itself. The proxy never forwards those, rejects events for
+  any website but yours, refuses cross-site and non-JSON posts, and puts the server's time on error
+  reports. The visitor's address is then only as trustworthy as
+  [`CLIENT_IP_HEADER`](#client-ip-resolution): if the app can be reached without going through the proxy
+  that sets that header, a visitor can send it themselves.
+- **Fakes are limited, not impossible.** A script can still copy a real event, as with any analytics that
+  runs in the browser. Each address may send 300 events per 15 minutes, at most 60 of them Connect or
+  Discord clicks. Visitors sharing an address share that limit.
 - **Bounded uploads.** Event bodies are capped at 64 KB and must arrive within 5 s (recordings: 1 MB,
   30 s). At most 64 tracker and 8 recorder requests are handled at once, 16 and 4 per visitor address.
 - **Only Umami's replies are served.** A reply that isn't JSON, or is over 64 KB, becomes a 502, and
@@ -129,8 +139,8 @@ an Umami instance you already run.
   Docker passes a plain `umami` on to the host's DNS, where a search domain can turn it into another
   machine that would then receive your visitors' events. The dot rules search domains out.
 - If Umami is unreachable or refuses what it is sent (a wrong `UMAMI_WEBSITE_ID`, say), the server logs
-  the reason, at most once a minute; pages are unaffected. `/a` has its own rate limit, 900 requests per
-  15 minutes per IP, and the recorder's uploads a separate one of 3000.
+  the reason, at most once a minute; pages are unaffected. The recorder's uploads have a separate rate
+  limit, 3000 per 15 minutes per address.
 - **Session Replay and Heatmaps** need `UMAMI_RECORDER=true` and are then switched on per website in
   Umami. Every visitor downloads Umami's recorder (about 62 KB gzipped) before Umami's sample rate
   decides whether to record them, and it watches the whole page while recording. While it records,

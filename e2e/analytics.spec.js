@@ -128,3 +128,26 @@ test('an outage that starts before the tracker loads is still reported', async (
     await page.goto('/');
     await expect.poll(async () => (await events('status-error')).length, { timeout: 12_000 }).toBe(1);
 });
+
+test('what a browser sends reaches Umami unchanged', async ({ page, baseURL }) => {
+    const sent = [];
+    page.on('request', (request) => {
+        if (request.url() === `${baseURL}/a/api/send`) { sent.push(request.postDataJSON()); }
+    });
+    await page.goto('/?utm_source=discord&utm_campaign=caf%C3%A9', { referer: 'https://www.google.com/' });
+    await expect.poll(() => sent.length).toBeGreaterThan(1);
+    await scrollThrough(page);
+    await page.locator('.copy-ip').first().click();
+    await page.evaluate(() => { setTimeout(() => { throw new Error('e2e error'); }); });
+    await expect.poll(async () => (await forwarded()).some((beacon) => beacon.type === 'error')).toBe(true);
+    // The first page's Web Vitals go out as it is left.
+    await page.goto('/old%20page?x=1');
+    await expect.poll(async () => (await pageviews()).length).toBe(2);
+    await page.waitForTimeout(500);
+
+    // The proxy leaves these out (tags to environment are unused here) or, for the time, sets its own.
+    const leftOut = ['duration', 'timestamp', 'tags', 'release', 'environment'];
+    const comparable = ({ type, payload }) => ({ type, payload: Object.fromEntries(Object.entries(payload).filter(([key]) => !leftOut.includes(key))) });
+    expect(sent.map((beacon) => beacon.type)).toEqual(expect.arrayContaining(['event', 'identify', 'error']));
+    expect((await forwarded()).map(comparable)).toEqual(expect.arrayContaining(sent.map(comparable)));
+});
