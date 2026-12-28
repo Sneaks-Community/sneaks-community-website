@@ -13,13 +13,6 @@ const ATTEMPTS = 3;
 
 const digestOf = (bytes) => `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
 
-/** @returns the bytes, once they hash to `digest`. */
-export const verified = (bytes, digest) => {
-    const actual = digestOf(bytes);
-    if (actual !== digest) throw new Error(`download does not match its digest: expected ${digest}, got ${actual}`);
-    return bytes;
-};
-
 // The record names the image and the scripts' own digests, so an edited or missing script is noticed.
 const recordOf = (directory, image) => [image, ...files.map((file) => digestOf(fs.readFileSync(path.join(directory, file))))].join('\n');
 export const markCurrent = (directory, image) => { fs.writeFileSync(path.join(directory, '.image'), recordOf(directory, image)); };
@@ -48,6 +41,14 @@ export const download = async (url, headers, pauseMs = 2000) => {
     }
 };
 
+/** @returns the downloaded bytes, once they hash to `digest`. */
+export const downloadVerified = async (url, headers, digest) => {
+    const bytes = await download(url, headers);
+    const actual = digestOf(bytes);
+    if (actual !== digest) throw new Error(`${url} does not match its digest: got ${actual}`);
+    return bytes;
+};
+
 const fetchUmami = async () => {
     const pin = /^FROM (ghcr\.io\/(\S+?):\S+@(sha256:[\da-f]{64})) AS umami$/m.exec(fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8'));
     if (!pin) throw new Error('Dockerfile: no digest-pinned "FROM ghcr.io/... AS umami" line');
@@ -55,10 +56,10 @@ const fetchUmami = async () => {
     if (isCurrent(target, image)) return;
 
     const { token } = JSON.parse(await download(`https://ghcr.io/token?scope=repository:${repository}:pull`));
-    const get = async (kind, name) => verified(await download(`https://ghcr.io/v2/${repository}/${kind}/${name}`, {
+    const get = (kind, digestName) => downloadVerified(`https://ghcr.io/v2/${repository}/${kind}/${digestName}`, {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json',
-    }), name);
+    }, digestName);
 
     // The scripts are the same on every platform, so the first one will do.
     const index = JSON.parse(await get('manifests', digest));

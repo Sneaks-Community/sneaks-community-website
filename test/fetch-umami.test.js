@@ -8,12 +8,20 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { download, isCurrent, markCurrent, verified } from '../scripts/fetch-umami.mjs';
+import { download, downloadVerified, isCurrent, markCurrent } from '../scripts/fetch-umami.mjs';
 
-test('a download that does not match its pinned digest is refused', () => {
+test('a download that does not match its pinned digest is refused', async () => {
     const digest = `sha256:${crypto.createHash('sha256').update('expected').digest('hex')}`;
-    assert.equal(verified(Buffer.from('expected'), digest).toString(), 'expected');
-    assert.throws(() => verified(Buffer.from('tampered'), digest), /does not match/);
+    const server = http.createServer((req, res) => { res.end(req.url.slice(1)); });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    const base = `http://127.0.0.1:${String(server.address().port)}`;
+    try {
+        assert.equal((await downloadVerified(`${base}/expected`, {}, digest)).toString(), 'expected');
+        await assert.rejects(downloadVerified(`${base}/tampered`, {}, digest), /does not match/);
+    } finally {
+        server.closeAllConnections();
+        server.close();
+    }
 });
 
 test('brief failures are retried, real errors are not', async () => {

@@ -128,9 +128,9 @@ an Umami instance you already run.
 - **End a container name with a dot** (`UMAMI_URL=http://umami.:3000`). While the container is stopped,
   Docker passes a plain `umami` on to the host's DNS, where a search domain can turn it into another
   machine that would then receive your visitors' events. The dot rules search domains out.
-- If Umami is unreachable, the proxy answers 502 and logs at most one warning a minute; pages are
-  unaffected. `/a` has its own rate limit, 900 requests per 15 minutes per IP, and the recorder's
-  uploads a separate one of 3000.
+- If Umami is unreachable or refuses what it is sent (a wrong `UMAMI_WEBSITE_ID`, say), the server logs
+  the reason, at most once a minute; pages are unaffected. `/a` has its own rate limit, 900 requests per
+  15 minutes per IP, and the recorder's uploads a separate one of 3000.
 - **Session Replay and Heatmaps** need `UMAMI_RECORDER=true` and are then switched on per website in
   Umami. Every visitor downloads Umami's recorder (about 62 KB gzipped) before Umami's sample rate
   decides whether to record them, and it watches the whole page while recording. While it records,

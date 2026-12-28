@@ -629,11 +629,26 @@ class BodyRefused extends Error {
     }
 }
 
+// Copies chunks into one buffer: kept as they arrive, one-byte chunks take many times their size in memory.
+const byteCollector = (maxBytes: number) => {
+    const held = Buffer.allocUnsafe(maxBytes);
+    let size = 0;
+    return {
+        /** @returns false, storing nothing, when the chunk doesn't fit. */
+        add: (chunk: Uint8Array): boolean => {
+            if (size + chunk.length > maxBytes) return false;
+            held.set(chunk, size);
+            size += chunk.length;
+            return true;
+        },
+        bytes: (): Buffer => held.subarray(0, size),
+    };
+};
+
 // No body parser runs on these routes, so the body is still a raw stream. A deadline and a size cap
 // bound how long and how much one request can hold in memory.
 const readBody = (req: express.Request, maxBytes: number, deadlineMs: number): Promise<Uint8Array> => new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
+    const body = byteCollector(maxBytes);
     const settle = (error?: Error): void => {
         clearTimeout(timer);
         req.off('data', onData).off('end', onEnd).off('error', settle).off('close', onClose);
@@ -641,16 +656,11 @@ const readBody = (req: express.Request, maxBytes: number, deadlineMs: number): P
             req.pause();
             reject(error);
         } else {
-            resolve(Buffer.concat(chunks));
+            resolve(body.bytes());
         }
     };
     const onData = (chunk: Buffer): void => {
-        size += chunk.length;
-        if (size > maxBytes) {
-            settle(new BodyRefused(413));
-            return;
-        }
-        chunks.push(chunk);
+        if (!body.add(chunk)) settle(new BodyRefused(413));
     };
     const onEnd = (): void => { settle(); };
     const onClose = (): void => { settle(new BodyRefused(400)); };
@@ -701,7 +711,11 @@ const sanitizeIngest = (raw: Uint8Array, policy: IngestPolicy): string | null =>
     }
     // Umami requires it on error reports; the server's clock stops a client from backdating them.
     if (parsed.type === 'error') payload.timestamp = Date.now();
-    return JSON.stringify({ type: parsed.type, payload });
+    try {
+        return JSON.stringify({ type: parsed.type, payload });
+    } catch {
+        return null; // nested too deeply for stringify, though parse took it
+    }
 };
 
 // Refusals close the connection, so an unread body is never parsed as the next request.
@@ -739,21 +753,29 @@ const inFlightCap = (max: number, maxPerClient: number) => {
 };
 
 const readReply = async (upstream: Response): Promise<Buffer> => {
-    const chunks: Uint8Array[] = [];
-    let size = 0;
+    const reply = byteCollector(UMAMI_MAX_REPLY_BYTES);
     if (Number(upstream.headers.get('content-length')) > UMAMI_MAX_REPLY_BYTES) throw new Error('Umami reply too large');
     if (upstream.body) {
         for await (const chunk of upstream.body) {
-            size += chunk.byteLength;
-            if (size > UMAMI_MAX_REPLY_BYTES) throw new Error('Umami reply too large');
-            chunks.push(chunk);
+            if (!reply.add(chunk)) throw new Error('Umami reply too large');
         }
     }
-    return Buffer.concat(chunks);
+    return reply.bytes();
 };
 
 // Failures arrive at visitors' pace, so they are logged at most once per interval.
 let nextUmamiWarning = 0;
+const warnUmami = (upstreamUrl: string, reason: string): void => {
+    if (Date.now() < nextUmamiWarning) return;
+    nextUmamiWarning = Date.now() + UMAMI_WARN_INTERVAL_MS;
+    logger.warn({ upstreamUrl, reason }, 'Umami proxy request failed; logged at most once a minute');
+};
+// fetch reports every network failure as "fetch failed" and keeps the reason in the cause's code.
+const failureReason = (error: unknown): string => {
+    if (!(error instanceof Error)) return String(error);
+    const code = error.cause instanceof Error && 'code' in error.cause ? ` (${String(error.cause.code)})` : '';
+    return error.message + code;
+};
 
 const umamiProxy = (upstreamUrl: string, ingest?: IngestPolicy) => async (req: express.Request, res: express.Response): Promise<void> => {
     let body: string | undefined;
@@ -807,6 +829,7 @@ const umamiProxy = (upstreamUrl: string, ingest?: IngestPolicy) => async (req: e
         // Umami refused what this client sent: pass on the status, never its body.
         if (ingest && upstream.status >= 400 && upstream.status < 500) {
             await upstream.body?.cancel();
+            warnUmami(upstreamUrl, `refused with status ${String(upstream.status)}`);
             res.set('Cache-Control', 'no-store').status(upstream.status).end();
             return;
         }
@@ -817,15 +840,12 @@ const umamiProxy = (upstreamUrl: string, ingest?: IngestPolicy) => async (req: e
         const replyBody = await readReply(upstream);
         res.set(REPLY_HEADERS).send(replyBody);
     } catch (error) {
-        if (Date.now() >= nextUmamiWarning) {
-            nextUmamiWarning = Date.now() + UMAMI_WARN_INTERVAL_MS;
-            logger.warn({ upstreamUrl, reason: error instanceof Error ? error.message : String(error) }, 'Umami proxy request failed; logged at most once a minute');
-        }
+        warnUmami(upstreamUrl, failureReason(error));
         res.set('Cache-Control', 'no-store').sendStatus(502);
     }
 };
 
-// Mounted only when enabled, so with analytics off every path under UMAMI_PATH is served as before.
+// Mounted only when enabled, so with analytics off nothing is forwarded.
 if (umami) {
     app.use(UMAMI_PATH, (req, res, next) => {
         umamiResponses.add(res);

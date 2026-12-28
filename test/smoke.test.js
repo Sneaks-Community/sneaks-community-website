@@ -65,6 +65,13 @@ const umamiStub = http.createServer((req, res) => {
             if (url === '/upstream-hang') { umamiHeld.push(res); return; }
             if (url === '/upstream-500') { res.statusCode = 500; res.end('<h1>boom</h1>'); return; }
             if (url === '/upstream-400') { res.statusCode = 400; res.end('<h1>bad</h1>'); return; }
+            if (url === '/upstream-redirect') { res.writeHead(307, { Location: '/base/followed' }); res.end(); return; }
+            if (url === '/upstream-drip') {
+                res.setHeader('Content-Type', 'application/json');
+                for (let byte = 0; byte < 60_000; byte++) { res.write('1'); }
+                res.end();
+                return;
+            }
             if (url === '/upstream-huge') { res.setHeader('Content-Type', 'application/json'); res.end('x'.repeat(3 * 1024 * 1024)); return; }
             res.end(JSON.stringify({ cache: 'stub-token' }));
             return;
@@ -108,6 +115,7 @@ const writeIfAbsent = (file, content) => {
 let main;
 let plain;
 let tracked;
+let trackedEnv;
 let childEnv;
 let base;
 let plainBase;
@@ -159,7 +167,7 @@ const serve = async (env, config) => {
     }
 
     const stop = async () => {
-        if (proc.exitCode !== null) { return; }
+        if (proc.exitCode !== null || proc.signalCode !== null) { return; }
         const done = new Promise((resolve) => proc.once('exit', resolve));
         proc.kill('SIGTERM');
         const timer = setTimeout(() => { proc.kill('SIGKILL'); }, 10_000);
@@ -213,7 +221,8 @@ before(async () => {
     await new Promise((resolve) => { umamiStub.listen(0, '127.0.0.1', resolve); });
     const umamiUrl = `http://127.0.0.1:${String(umamiStub.address().port)}/base/`;
     // No Discord link: the shared stub's request log belongs to the Discord test.
-    tracked = await serve({ ...childEnv, DISCORD_LINK: '', CLIENT_IP_HEADER: 'X-Forwarded-For', UMAMI_URL: umamiUrl, UMAMI_WEBSITE_ID: UMAMI_ID, UMAMI_RECORDER: 'true' }, TEST_CONFIG);
+    trackedEnv = { ...childEnv, DISCORD_LINK: '', CLIENT_IP_HEADER: 'X-Forwarded-For', UMAMI_URL: umamiUrl, UMAMI_WEBSITE_ID: UMAMI_ID, UMAMI_RECORDER: 'true' };
+    tracked = await serve(trackedEnv, TEST_CONFIG);
 });
 
 after(async () => {
@@ -789,6 +798,7 @@ test('an unreachable Umami answers 502 and the server stays up', async () => {
         assert.match(down.log(), /CLIENT_IP_HEADER is not set/);
         // Visitors set the pace of these failures, so an outage logs once, not once per beacon.
         assert.equal(down.log().match(/Umami proxy request failed/g)?.length, 1, 'the outage was not logged exactly once');
+        assert.match(down.log(), /ECONNREFUSED/, 'the outage was logged without its cause');
         assert.equal(/"statusCode":502/.test(down.log()), false, 'each failed beacon wrote a request log line');
         assert.equal((await fetch(`${down.base}/a/script.js`)).status, 200, 'the tracker needs Umami to be up');
         // Recorder off: no tag, and no route (a mounted one would answer 502 here, not 404).
@@ -816,6 +826,7 @@ test('the server refuses to start on half or invalid Umami settings, naming the 
         const { code, log } = await startup({ ...childEnv, ...env });
         assert.equal(code, 1, `${JSON.stringify(env)} should stop startup`);
         assert.match(log, message);
+        assert.equal(log.includes('user:pw'), false, 'a credential in UMAMI_URL reached the log');
     }
 });
 
@@ -926,12 +937,25 @@ test('recorder uploads have their own rate limit, so they never use up the track
     assert.equal(await remaining(), first - 1, 'a recorder upload counted against the tracker\'s limit');
 });
 
+test('each visitor has their own rate limits', async () => {
+    const left = async (path, body, address) => {
+        const { headers } = await umamiPost(tracked.base, path, body, { 'X-Forwarded-For': address });
+        return [headers.get('ratelimit-limit'), headers.get('ratelimit-remaining')];
+    };
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['900', '899']);
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.1'), ['900', '898']);
+    assert.deepEqual(await left('/a/api/send', trackerEvent(), '10.4.4.2'), ['900', '899'], 'one visitor used up another\'s budget');
+    assert.deepEqual(await left('/a/api/record', recording(), '10.4.4.1'), ['3000', '2999']);
+});
+
 test('ingest forwards only the fields the tracker sends', async () => {
     const allowed = { website: UMAMI_ID, hostname: 'smoke.example', language: 'en-US', referrer: '/from', screen: '1x1', title: 'T', url: '/', name: 'connect', data: { server: 'x' }, lcp: 1, inp: 2, cls: 0.1, fcp: 3, ttfb: 4 };
     const spoofed = { ip: '1.2.3.4', userAgent: 'evil', browser: 'b', os: 'o', device: 'd', timestamp: 1, id: 'distinct', salt: 's', link: OTHER_ID, pixel: OTHER_ID, tag: 't', extra: 'x' };
-    const res = await umamiPost(tracked.base, '/a/api/send', { type: 'event', payload: { ...allowed, ...spoofed } });
-    assert.equal(res.status, 200);
-    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { type: 'event', payload: allowed });
+    for (const type of ['event', 'identify', 'performance']) {
+        const res = await umamiPost(tracked.base, '/a/api/send', { type, payload: { ...allowed, ...spoofed } });
+        assert.equal(res.status, 200, `${type} was refused`);
+        assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { type, payload: allowed });
+    }
 });
 
 test('ingest refuses events for another website', async () => {
@@ -973,8 +997,10 @@ test('recorder uploads are held to the configured website', async () => {
     const before = umamiRequests.length;
     assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ website: OTHER_ID }))).status, 400);
     assert.equal(umamiRequests.length, before, 'a recording for another website reached Umami');
-    assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ timestamp: 5, extra: 'x' }))).status, 200);
-    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), recording());
+    for (const type of ['record', 'heatmap']) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/record', { ...recording({ timestamp: 5, extra: 'x' }), type })).status, 200);
+        assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { ...recording(), type });
+    }
 });
 
 // Sends raw bytes on one connection and resolves with the reply once either side closes it.
@@ -999,11 +1025,18 @@ test('a declared oversized body is refused before it is read', async () => {
     assert.ok(elapsedMs < 1000, `took ${String(elapsedMs)} ms`);
 });
 
-test('a stalled body is cut off', async () => {
+test('a stalled body and a hanging Umami are both cut off', { timeout: 15_000 }, async () => {
+    const started = Date.now();
+    const hanging = umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-hang' }))
+        .then((res) => ({ status: res.status, elapsedMs: Date.now() - started }));
     const { response, elapsedMs } = await rawExchange(tracked.base, `${postHead('/a/api/send', ['Content-Length: 100'])}{"type":"e`);
     assert.match(response, /^HTTP\/1\.1 408/);
     assert.match(response, /\r\nconnection: close\r\n/i);
     assert.ok(elapsedMs >= 4500 && elapsedMs < 7000, `cut off after ${String(elapsedMs)} ms`);
+    const hung = await hanging;
+    for (const reply of umamiHeld.splice(0)) { reply.end(); }
+    assert.equal(hung.status, 502);
+    assert.ok(hung.elapsedMs >= 4500 && hung.elapsedMs < 7000, `gave up after ${String(hung.elapsedMs)} ms`);
 });
 
 test('a chunked body over the cap is refused', async () => {
@@ -1013,11 +1046,11 @@ test('a chunked body over the cap is refused', async () => {
 });
 
 // Opens one connection per address and sends each the same bytes.
-const openFrom = (addresses, extra, body) => addresses.map((address) => {
-    const { hostname, port } = new URL(tracked.base);
+const openFrom = (addresses, extra, body, { target = tracked.base, path: route = '/a/api/send' } = {}) => addresses.map((address) => {
+    const { hostname, port } = new URL(target);
     const socket = net.connect(Number(port), hostname);
     socket.on('error', () => {});
-    socket.write(`${postHead('/a/api/send', [`X-Forwarded-For: ${address}`, ...extra])}${body}`);
+    socket.write(`${postHead(route, [`X-Forwarded-For: ${address}`, ...extra])}${body}`);
     return socket;
 });
 const addressRange = (prefix, count) => Array.from({ length: count }, (_, i) => `${prefix}.${String(i + 1)}`);
@@ -1053,6 +1086,72 @@ test('one client cannot take every in-flight slot', async () => {
     await slotsFree(own);
 });
 
+test('recordings are capped at 8 at once, 4 per visitor', async () => {
+    const record = async (address) => (await umamiPost(tracked.base, '/a/api/record', recording(), { 'X-Forwarded-For': address })).status;
+    const stall = (addresses) => openFrom(addresses, ['Content-Length: 100'], '{', { path: '/a/api/record' });
+    const stalled = stall(Array.from({ length: 4 }, () => '10.5.5.1'));
+    try {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(await record('10.5.5.1'), 503, 'a 5th recording from one address was taken');
+        assert.equal(await record('10.5.5.2'), 200, 'another visitor was shut out');
+        stalled.push(...stall(Array.from({ length: 4 }, () => '10.5.5.3')));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(await record('10.5.5.4'), 503, 'a 9th recording was taken');
+    } finally {
+        for (const socket of stalled) { socket.destroy(); }
+    }
+});
+
+test('bodies and replies sent a byte at a time cannot exhaust memory', async () => {
+    const small = await serve({ ...trackedEnv, NODE_OPTIONS: '--max-old-space-size=128' }, TEST_CONFIG);
+    const alive = async (after) => {
+        const health = await fetch(`${small.base}/health`).catch(() => null);
+        assert.equal(health?.status, 200, `the server died after ${after}:\n${small.log().slice(-300)}`);
+    };
+    const bytes = (count) => '1\r\n1\r\n'.repeat(count);
+    const sockets = [];
+    try {
+        sockets.push(...openFrom(Array.from({ length: 16 }, () => '10.6.6.1'), ['Transfer-Encoding: chunked'], bytes(65_000), { target: small.base }));
+        sockets.push(...openFrom(['10.6.6.1'], ['Transfer-Encoding: chunked'], bytes(900_000), { target: small.base, path: '/a/api/record' }));
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await alive('tiny request chunks');
+        const replies = await Promise.all(Array.from({ length: 16 }, () =>
+            umamiPost(small.base, '/a/api/send', trackerEvent({ url: '/upstream-drip' }), { 'X-Forwarded-For': '10.6.6.2' }).then((res) => res.text(), () => '')));
+        await alive('tiny reply chunks');
+        assert.ok(replies.every((reply) => reply === '1'.repeat(60_000)), 'a reply sent in pieces was not put back together');
+    } finally {
+        for (const socket of sockets) { socket.destroy(); }
+        await small.stop();
+    }
+});
+
+test('a body nested too deeply to forward is refused without an error log', async () => {
+    const nested = `${'{"0":'.repeat(3000)}1${'}'.repeat(3000)}`;
+    for (const [path, type, field] of [['/a/api/send', 'event', 'url'], ['/a/api/record', 'record', 'events']]) {
+        assert.equal((await umamiPost(tracked.base, path, `{"type":"${type}","payload":{"website":"${UMAMI_ID}","${field}":${nested}}}`)).status, 400, path);
+    }
+    await logsSettle();
+    assert.equal(/"level":"ERROR"/.test(tracked.log()), false, 'a visitor wrote an error to the log');
+});
+
+test('Umami refusing events is logged once, with the status', async () => {
+    const refused = await serve(trackedEnv, TEST_CONFIG);
+    try {
+        for (let beacon = 0; beacon < 2; beacon++) {
+            assert.equal((await umamiPost(refused.base, '/a/api/send', trackerEvent({ url: '/upstream-400' }))).status, 400);
+        }
+        await logsSettle();
+        assert.equal(refused.log().match(/refused with status 400/g)?.length, 1, 'the refusal was not logged exactly once');
+    } finally {
+        await refused.stop();
+    }
+});
+
+test('a redirect from Umami is not followed', async () => {
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-redirect' }))).status, 502);
+    assert.equal(umamiRequests.some((request) => request.url === '/base/followed'), false, 'the event was sent on to another address');
+});
+
 test('hanging up does not free a slot while Umami still holds the request', async () => {
     const body = JSON.stringify(trackerEvent({ url: '/upstream-hang' }));
     try {
@@ -1075,6 +1174,7 @@ test('upstream errors are not passed through', async () => {
     assert.equal((await failed.text()).includes('boom'), false, 'Umami\'s error page reached the visitor');
     const refused = await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-400' }));
     assert.equal(refused.status, 400);
+    assert.equal(refused.headers.get('cache-control'), 'no-store');
     assert.equal((await refused.text()).includes('bad'), false, 'Umami\'s error body reached the visitor');
     assert.notEqual(refused.headers.get('content-type'), 'text/html; charset=utf-8');
 });
