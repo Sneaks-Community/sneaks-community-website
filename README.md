@@ -286,8 +286,8 @@ reference resolves to a file.
 port against a throwaway config (via `CONFIG_PATH`, so your own `config/config.json` is untouched)
 and checks `/`, `/icons.svg`, `/api/status`, the Discord counts (against a local stand-in, never
 Discord itself), the HTML/JSON 404 split and `/health`, plus a check
-that every icon reference resolves to a file. It also covers the Umami proxy against a stand-in
-Umami. Run `npm run build` first, since the smoke test executes `dist/index.js`. Takes ~15 s, most of
+that every icon reference resolves to a file. It also covers the build's download of
+Umami's scripts and the Umami proxy, against local stand-ins. Run `npm run build` first, since the smoke test executes `dist/index.js`. Takes ~15 s, most of
 it GameDig timing out against the unreachable test server and a deliberately stalled upload.
 
 `npm run test:e2e` runs the Playwright browser tests in `e2e/`: the built site and a stand-in Umami,

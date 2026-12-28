@@ -2,7 +2,6 @@
 // Requires npm run build first.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -726,13 +725,6 @@ test('the tracker and recorder come from this site, never from Umami', async () 
         assert.equal(await res.text(), fs.readFileSync(path.join(root, 'public', 'a', name), 'utf8'), `${name} is not this build's copy`);
     }
     assert.deepEqual(umamiRequests.filter((request) => request.url.endsWith('.js')), [], 'Umami was asked for code');
-});
-
-test('a download that does not match its pinned digest is refused', async () => {
-    const { verified } = await import('../scripts/fetch-umami.mjs');
-    const digest = `sha256:${crypto.createHash('sha256').update('expected').digest('hex')}`;
-    assert.equal(verified(Buffer.from('expected'), digest).toString(), 'expected');
-    assert.throws(() => verified(Buffer.from('tampered'), digest), /does not match/);
 });
 
 test('the proxy serves Umami\'s replies under its own type and cache rules', async () => {

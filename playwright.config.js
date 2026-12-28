@@ -27,6 +27,8 @@ export default defineConfig({
             command: 'node dist/index.js',
             url: `http://127.0.0.1:${String(SITE_PORT)}/health`,
             reuseExistingServer: !process.env.CI,
+            // The site logs startup failures to stdout, which Playwright hides by default.
+            stdout: 'pipe',
             env: {
                 NODE_ENV: 'production',
                 PORT: String(SITE_PORT),
