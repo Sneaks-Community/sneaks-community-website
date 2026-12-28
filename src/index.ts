@@ -1171,7 +1171,12 @@ app.use((error: Error, req: express.Request, res: express.Response, next: expres
     }
 });
 
-const server = app.listen(PORT, '0.0.0.0', () => {
+// Express calls this for a failed listen too, e.g. when the port is taken.
+const server = app.listen(PORT, '0.0.0.0', (error) => {
+    if (error) {
+        logger.fatal({ err: error, port: PORT }, 'Could not start listening');
+        process.exit(1);
+    }
     logger.info({ port: PORT, pid: process.pid, env: process.env.NODE_ENV ?? 'development' }, "Sneak's Community Website running");
 
     // Signal readiness for process managers that support it (e.g., PM2 cluster mode)

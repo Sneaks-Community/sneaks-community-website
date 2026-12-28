@@ -694,6 +694,14 @@ test('the server refuses to start on a rule with no description', async () => {
     assert.match(log, /ruleGroups\[0\]\.rules\[0\]\.description/);
 });
 
+test('the server stops with an error when its port is taken', async () => {
+    const { port } = new URL(base);
+    const { code, log } = await startup({ ...childEnv, DISCORD_LINK: '', LOG_LEVEL: 'info', PORT: port });
+    assert.equal(code, 1);
+    assert.match(log, /EADDRINUSE/);
+    assert.equal(log.includes('Website running'), false, 'it claimed to be running');
+});
+
 // A child's log line can arrive after the response it describes; absence checks wait for stragglers.
 const logsSettle = () => new Promise((resolve) => setTimeout(resolve, 300));
 const OTHER_ID = '11111111-2222-4333-8444-555555555555';
