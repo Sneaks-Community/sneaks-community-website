@@ -282,7 +282,7 @@ for (const [index, group] of ruleGroups.entries()) {
 }
 
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
-    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="inline-link" data-umami-event="outbound" data-umami-event-link="join-help" data-umami-event-placement="servers">${escapeHtml(help.link.label.trim())}</a>` : '';
+    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener" class="inline-link" data-umami-event="outbound" data-umami-event-link="join-help" data-umami-event-placement="servers">${escapeHtml(help.link.label.trim())}</a>` : '';
     return `${escapeHtml(help.text.trim())}${link}`;
 };
 

@@ -151,3 +151,10 @@ test('what a browser sends reaches Umami unchanged', async ({ page, baseURL }) =
     expect(sent.map((beacon) => beacon.type)).toEqual(expect.arrayContaining(['event', 'identify', 'error']));
     expect((await forwarded()).map(comparable)).toEqual(expect.arrayContaining(sent.map(comparable)));
 });
+
+test('outside sites learn this site\'s address and nothing more', async ({ page, context, baseURL }) => {
+    await page.goto('/?private=1');
+    const visit = context.waitForEvent('request', (request) => request.url().startsWith('https://discord.gg/'));
+    await page.locator('a.nav-cta').click();
+    expect((await visit).headers().referer).toBe(`${baseURL}/`);
+});

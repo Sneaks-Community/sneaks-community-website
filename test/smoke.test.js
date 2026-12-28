@@ -889,12 +889,14 @@ test('outbound links name where they lead', async () => {
     assert.deepEqual(placements([join]), ['servers']);
 });
 
-test('only the stats and bans links tell their site where the visitor came from', async () => {
-    const html = await (await fetch(`${everyLink.base}/`)).text();
-    const outside = [...html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
-    const telling = outside.filter((tag) => !tag.includes('noreferrer'));
-    assert.deepEqual(telling.map((tag) => /href="([^"]*)"/.exec(tag)[1]), ['/stats', '/bans']);
-    for (const tag of telling) { assert.ok(tag.includes('rel="noopener"') && tag.includes('referrerpolicy="strict-origin"'), tag); }
+test('every outside link follows the page\'s one referrer rule', async () => {
+    for (const page of ['/', '/nope']) {
+        const html = await (await fetch(`${everyLink.base}${page}`, { headers: { Accept: 'text/html' } })).text();
+        assert.ok(html.includes('<meta name="referrer" content="strict-origin-when-cross-origin">'), `${page} has no referrer rule`);
+        const outside = [...html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
+        assert.ok(outside.length > 3, `${page} has only ${String(outside.length)} outside links`);
+        for (const tag of outside) { assert.ok(tag.includes('rel="noopener"') && !tag.includes('referrerpolicy'), tag); }
+    }
 });
 
 test('every in-page link is a nav event naming its target', async () => {
