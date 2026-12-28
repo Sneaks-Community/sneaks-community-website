@@ -12,6 +12,11 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
+      # Optional Umami analytics (see README, Analytics). Umami on a shared network keeps visitor IPs intact;
+      # the dot keeps the name from resolving elsewhere while Umami is down.
+      # - UMAMI_URL=http://umami.:3000
+      # - UMAMI_WEBSITE_ID=
+      # - UMAMI_RECORDER=true
     read_only: true
     security_opt:
       - "apparmor=docker-default"

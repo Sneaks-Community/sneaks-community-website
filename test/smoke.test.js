@@ -2,6 +2,7 @@
 // Requires npm run build first.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -44,6 +45,42 @@ const discordStub = http.createServer((req, res) => {
     res.end(JSON.stringify(DISCORD_REPLY));
 });
 
+// Stands in for Umami under a BASE_PATH, replying with headers the proxy must not pass on. Anything but the
+// proxied endpoints answers 500, so a stray forward shows; an event's url picks a hostile reply.
+const UMAMI_ID = '0b7c2a8e-4f1d-4c3b-9a6e-2d5f8c1b7e40';
+const umamiRequests = [];
+// Replies to '/upstream-hang' events, left open until a test answers them.
+const umamiHeld = [];
+let umamiConfigReply = { status: 200, type: 'application/json' };
+const umamiStub = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => { chunks.push(chunk); });
+    req.on('end', () => {
+        umamiRequests.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() });
+        if (req.method === 'POST' && req.url === '/base/api/send') {
+            let url = '';
+            try { url = JSON.parse(Buffer.concat(chunks).toString()).payload?.url ?? ''; } catch { /* not JSON */ }
+            res.setHeader('Content-Type', url.startsWith('/upstream-') ? 'text/html; charset=utf-8' : 'application/json');
+            res.setHeader('Cache-Control', 'public, max-age=999999');
+            res.setHeader('Set-Cookie', 'umami=1');
+            if (url === '/upstream-hang') { umamiHeld.push(res); return; }
+            if (url === '/upstream-500') { res.statusCode = 500; res.end('<h1>boom</h1>'); return; }
+            if (url === '/upstream-400') { res.statusCode = 400; res.end('<h1>bad</h1>'); return; }
+            if (url === '/upstream-huge') { res.setHeader('Content-Type', 'application/json'); res.end('x'.repeat(3 * 1024 * 1024)); return; }
+            res.end(JSON.stringify({ cache: 'stub-token' }));
+            return;
+        }
+        if ((req.method === 'GET' && req.url === `/base/api/websites/${UMAMI_ID}/recorder`) || (req.method === 'POST' && req.url === '/base/api/record')) {
+            res.statusCode = umamiConfigReply.status;
+            res.setHeader('Content-Type', umamiConfigReply.type);
+            res.end(JSON.stringify({ enabled: false }));
+            return;
+        }
+        res.statusCode = 500;
+        res.end();
+    });
+});
+
 // A second boot with one mode and no images, whose Discord invite always fails.
 const PLAIN_CONFIG = {
     modes: [{ id: 'plain', title: 'Plain Mode', description: 'd' }],
@@ -71,6 +108,7 @@ const writeIfAbsent = (file, content) => {
 
 let main;
 let plain;
+let tracked;
 let childEnv;
 let base;
 let plainBase;
@@ -172,10 +210,15 @@ before(async () => {
     base = main.base;
     plain = await serve({ ...childEnv, DISCORD_LINK: 'https://discord.gg/failing' }, PLAIN_CONFIG);
     plainBase = plain.base;
+
+    await new Promise((resolve) => { umamiStub.listen(0, '127.0.0.1', resolve); });
+    const umamiUrl = `http://127.0.0.1:${String(umamiStub.address().port)}/base/`;
+    // No Discord link: the shared stub's request log belongs to the Discord test.
+    tracked = await serve({ ...childEnv, DISCORD_LINK: '', CLIENT_IP_HEADER: 'X-Forwarded-For', UMAMI_URL: umamiUrl, UMAMI_WEBSITE_ID: UMAMI_ID, UMAMI_RECORDER: 'true' }, TEST_CONFIG);
 });
 
 after(async () => {
-    await Promise.all([main?.stop(), plain?.stop()]);
+    await Promise.all([main?.stop(), plain?.stop(), tracked?.stop()]);
     if (temporaryDirectory) {
         fs.rmSync(temporaryDirectory, { recursive: true, force: true });
     }
@@ -184,6 +227,8 @@ after(async () => {
     }
     discordStub.closeAllConnections();
     discordStub.close();
+    umamiStub.closeAllConnections();
+    umamiStub.close();
 });
 
 test('GET / serves the branded page with every token substituted', async () => {
@@ -479,7 +524,7 @@ test('the hero leads with the community name', async () => {
     assert.deepEqual(headings, [COMMUNITY_NAME], 'the page needs exactly one h1, the community name');
     assert.equal(body.includes('Welcome to'), false);
     assert.ok(body.includes('data-mode-maps="smoke-featured"'), 'the featured mode is not in the hero index');
-    assert.ok(body.includes('<a class="also" href="#more-modes">Also running<b>Retakes</b></a>'), 'the hero does not link to the other modes');
+    assert.ok(body.includes('<a class="also" href="#more-modes" data-umami-event="nav" data-umami-event-to="more-modes" data-umami-event-placement="hero-index">Also running<b>Retakes</b></a>'), 'the hero does not link to the other modes');
     assert.ok(body.includes('class="group group--more" id="more-modes"'), 'the More modes group has no anchor');
     assert.ok(body.includes('hero-art--svg'), 'the hero image is missing');
     assert.match(body, /<link rel="preload" as="image" href="\/hero\.svg" media="\(min-width: 901px\)"/, 'the hero preload must be desktop-only');
@@ -648,4 +693,462 @@ test('the server refuses to start on a rule with no description', async () => {
     const { code, log } = await startup({ ...childEnv, CONFIG_PATH: configPath });
     assert.equal(code, 1);
     assert.match(log, /ruleGroups\[0\]\.rules\[0\]\.description/);
+});
+
+// A child's log line can arrive after the response it describes; absence checks wait for stragglers.
+const logsSettle = () => new Promise((resolve) => setTimeout(resolve, 300));
+const OTHER_ID = '11111111-2222-4333-8444-555555555555';
+const umamiPost = (target, path, body, headers = {}) => fetch(`${target}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+const trackerEvent = (payload = {}) => ({ type: 'event', payload: { website: UMAMI_ID, hostname: 'smoke.example', url: '/', ...payload } });
+const recording = (payload = {}) => ({ type: 'record', payload: { website: UMAMI_ID, events: [{ type: 2 }], ...payload } });
+
+test('without UMAMI_* nothing is proxied under /a', async () => {
+    for (const path of ['/a/api/send', '/a/api/record']) {
+        assert.equal((await umamiPost(base, path, trackerEvent())).status, 404, `${path} was answered`);
+    }
+});
+
+test('the tracker and recorder come from this site, never from Umami', async () => {
+    const page = await (await fetch(`${tracked.base}/`)).text();
+    const urls = [...page.matchAll(/src="(\/a\/[^"]+)"/g)].map((match) => match[1]);
+    for (const name of ['script.js', 'recorder.js']) {
+        const url = urls.find((candidate) => candidate.startsWith(`/a/${name}?v=`));
+        assert.ok(url, `${name} is not linked by its content hash`);
+        const res = await fetch(`${tracked.base}${url}`);
+        assert.equal(res.status, 200);
+        assert.match(res.headers.get('content-type'), /javascript/);
+        assert.match(res.headers.get('cache-control'), /max-age=31536000, immutable/);
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- one of two fixed names
+        assert.equal(await res.text(), fs.readFileSync(path.join(root, 'public', 'a', name), 'utf8'), `${name} is not this build's copy`);
+    }
+    assert.deepEqual(umamiRequests.filter((request) => request.url.endsWith('.js')), [], 'Umami was asked for code');
+});
+
+test('a download that does not match its pinned digest is refused', async () => {
+    const { verified } = await import('../scripts/fetch-umami.mjs');
+    const digest = `sha256:${crypto.createHash('sha256').update('expected').digest('hex')}`;
+    assert.equal(verified(Buffer.from('expected'), digest).toString(), 'expected');
+    assert.throws(() => verified(Buffer.from('tampered'), digest), /does not match/);
+});
+
+test('the proxy serves Umami\'s replies under its own type and cache rules', async () => {
+    const sent = await umamiPost(tracked.base, '/a/api/send', trackerEvent());
+    assert.equal(sent.headers.get('content-type'), 'application/json; charset=utf-8');
+    assert.equal(sent.headers.get('cache-control'), 'no-store');
+    assert.ok(sent.headers.get('ratelimit-remaining'), 'the proxy has no rate limit');
+    assert.deepEqual(await sent.json(), { cache: 'stub-token' });
+    assert.equal(sent.headers.get('set-cookie'), null, 'Umami set a cookie on this origin');
+});
+
+test('events reach Umami with the visitor address, agent and session token, and nothing else', async () => {
+    const res = await umamiPost(tracked.base, '/a/api/send', trackerEvent(), { Cookie: 'a=b', 'X-Forwarded-For': '9.9.9.9, 2.2.2.2', 'User-Agent': 'smoke-agent', 'x-umami-cache': 'aaa.bbb.ccc' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { cache: 'stub-token' });
+    const sent = umamiRequests.at(-1);
+    assert.equal(sent.method, 'POST');
+    assert.equal(sent.url, '/base/api/send');
+    assert.deepEqual(JSON.parse(sent.body), trackerEvent());
+    assert.equal(sent.headers['x-forwarded-for'], '2.2.2.2', 'a client-supplied address reached Umami');
+    assert.equal(sent.headers['user-agent'], 'smoke-agent');
+    assert.equal(sent.headers['x-umami-cache'], 'aaa.bbb.ccc');
+    assert.equal(sent.headers['content-type'], 'application/json');
+    assert.equal(sent.headers.cookie, undefined, 'a cookie reached Umami');
+});
+
+test('only the ingest endpoints are proxied', async () => {
+    const before = umamiRequests.length;
+    const otherWebsite = '/a/api/websites/11111111-2222-4333-8444-555555555555/recorder';
+    for (const [method, target] of [['GET', '/a/login'], ['GET', '/a/api/websites'], ['GET', '/a/api/send'], ['POST', '/a/script.js'], ['GET', otherWebsite]]) {
+        const res = await fetch(`${tracked.base}${target}`, { method });
+        assert.equal(res.status, 404, `${method} ${target} was answered`);
+    }
+    assert.equal(umamiRequests.length, before, 'a request reached Umami');
+});
+
+test('oversized event bodies are refused and never forwarded', async () => {
+    const before = umamiRequests.length;
+    const res = await fetch(`${tracked.base}/a/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(64 * 1024 + 1) });
+    assert.equal(res.status, 413);
+    assert.equal(umamiRequests.length, before, 'the oversized body reached Umami');
+    await logsSettle();
+    assert.equal(/"statusCode":413/.test(tracked.log()), false, 'a client-paced 413 reached the default log');
+});
+
+test('an unreachable Umami answers 502 and the server stays up', async () => {
+    const down = await serve({ ...childEnv, DISCORD_LINK: '', CLIENT_IP_HEADER: '', UMAMI_URL: `http://127.0.0.1:${String(await freePort())}`, UMAMI_WEBSITE_ID: UMAMI_ID }, TEST_CONFIG);
+    try {
+        for (let beacon = 0; beacon < 2; beacon++) {
+            assert.equal((await umamiPost(down.base, '/a/api/send', trackerEvent())).status, 502);
+        }
+        assert.equal((await fetch(`${down.base}/health`)).status, 200);
+        await logsSettle();
+        assert.match(down.log(), /CLIENT_IP_HEADER is not set/);
+        // Visitors set the pace of these failures, so an outage logs once, not once per beacon.
+        assert.equal(down.log().match(/Umami proxy request failed/g)?.length, 1, 'the outage was not logged exactly once');
+        assert.equal(/"statusCode":502/.test(down.log()), false, 'each failed beacon wrote a request log line');
+        assert.equal((await fetch(`${down.base}/a/script.js`)).status, 200, 'the tracker needs Umami to be up');
+        // Recorder off: no tag, and no route (a mounted one would answer 502 here, not 404).
+        assert.equal((await (await fetch(`${down.base}/`)).text()).includes('/a/recorder.js'), false, 'recorder tag without UMAMI_RECORDER');
+        assert.equal((await umamiPost(down.base, '/a/api/record', recording())).status, 404);
+    } finally {
+        await down.stop();
+    }
+});
+
+test('the server refuses to start on half or invalid Umami settings, naming the setting', async () => {
+    const together = /UMAMI_URL and UMAMI_WEBSITE_ID must be set together/;
+    const badUrl = /UMAMI_URL must be an http\(s\) URL/;
+    const cases = [
+        [{ UMAMI_URL: 'http://umami:3000' }, together],
+        [{ UMAMI_WEBSITE_ID: UMAMI_ID }, together],
+        [{ UMAMI_URL: 'umami:3000', UMAMI_WEBSITE_ID: UMAMI_ID }, badUrl],
+        [{ UMAMI_URL: 'http://umami:3000/?x=1', UMAMI_WEBSITE_ID: UMAMI_ID }, badUrl],
+        [{ UMAMI_URL: 'http://user:pw@umami:3000', UMAMI_WEBSITE_ID: UMAMI_ID }, badUrl],
+        [{ UMAMI_URL: 'http://umami:3000', UMAMI_WEBSITE_ID: '"><script>' }, /UMAMI_WEBSITE_ID must be a UUID/],
+        [{ UMAMI_URL: 'http://umami:3000', UMAMI_WEBSITE_ID: UMAMI_ID, UMAMI_RECORDER: 'yes' }, /UMAMI_RECORDER must be true or false/],
+        [{ UMAMI_RECORDER: 'true' }, /UMAMI_RECORDER needs UMAMI_URL and UMAMI_WEBSITE_ID/],
+    ];
+    for (const [env, message] of cases) {
+        const { code, log } = await startup({ ...childEnv, ...env });
+        assert.equal(code, 1, `${JSON.stringify(env)} should stop startup`);
+        assert.match(log, message);
+    }
+});
+
+// Pages with the content hash cut from the analytics script URLs, so tags compare as fixed text.
+const withoutHashes = (html) => html.replaceAll(/(\/a\/\w+\.js)\?v=[\w-]+/g, '$1');
+const TRACKER_TAG = `<script async src="/a/script.js" data-website-id="${UMAMI_ID}" data-host-url="/a" data-exclude-hash="true" data-performance="true" data-errors="true"></script>`;
+
+test('the tracker tag is on both pages only when Umami is configured', async () => {
+    for (const page of ['/', '/nope']) {
+        const on = await (await fetch(`${tracked.base}${page}`, { headers: { Accept: 'text/html' } })).text();
+        assert.ok(withoutHashes(on).includes(TRACKER_TAG), `${page} lacks the tracker tag`);
+        const off = await (await fetch(`${base}${page}`, { headers: { Accept: 'text/html' } })).text();
+        assert.equal(off.includes('/a/script.js'), false, `${page} carries a tracker with Umami unset`);
+    }
+});
+
+test('the CSP is the same with and without Umami', async () => {
+    const csp = async (target) => (await fetch(`${target}/`)).headers.get('content-security-policy');
+    assert.equal(await csp(tracked.base), await csp(base));
+});
+
+const anchors = (html, href) => [...html.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.includes(`href="${href}"`));
+const placements = (tags) => tags.map((tag) => /data-umami-event-placement="([^"]+)"/.exec(tag)?.[1]).sort();
+const pageHtml = async (page) => (await fetch(`${base}${page}`, { headers: { Accept: 'text/html' } })).text();
+
+test('Connect carries the server id and mode as event data', async () => {
+    const connects = [...(await pageHtml('/')).matchAll(/<a class="row-connect"[^>]*>/g)].map((m) => m[0]);
+    for (const server of TEST_CONFIG.servers) {
+        const tag = connects.find((candidate) => candidate.includes(`data-umami-event-server="${server.id}"`));
+        assert.ok(tag, `no connect event names ${server.id}`);
+        assert.ok(tag.includes('data-umami-event="connect"'), `${server.id}'s Connect is not an event`);
+        assert.equal(/data-umami-event-mode=/.test(tag), Boolean(server.mode), `${server.id}'s mode data is wrong`);
+        if (server.mode) { assert.ok(tag.includes(`data-umami-event-mode="${server.mode}"`)); }
+    }
+});
+
+test('every Discord link is a join-discord event with its placement', async () => {
+    for (const [page, expected] of [['/', ['band', 'footer', 'hero', 'menu', 'nav', 'report']], ['/nope', ['footer', 'menu', 'nav']]]) {
+        const tags = anchors(await pageHtml(page), 'https://discord.gg/smoketest');
+        assert.ok(tags.every((tag) => tag.includes('data-umami-event="join-discord"')), `${page} has a Discord link that is not an event`);
+        assert.deepEqual(placements(tags), expected, `${page} Discord placements`);
+    }
+});
+
+test('outbound links name where they lead', async () => {
+    for (const [page, expected] of [['/', ['band', 'footer']], ['/nope', ['footer']]]) {
+        const steam = anchors(await pageHtml(page), 'https://steamcommunity.com/groups/smoke');
+        assert.ok(steam.every((tag) => tag.includes('data-umami-event="outbound"') && tag.includes('data-umami-event-link="steam"')), `${page} has a Steam link that is not an outbound event`);
+        assert.deepEqual(placements(steam), expected, `${page} Steam placements`);
+    }
+    const [join] = anchors(await pageHtml('/'), 'https://example.com/?a=1&amp;b=2');
+    assert.ok(join.includes('data-umami-event="outbound"') && join.includes('data-umami-event-link="join-help"'), 'the join-help link is not an outbound event');
+    assert.deepEqual(placements([join]), ['servers']);
+});
+
+test('every in-page link is a nav event naming its target', async () => {
+    const home = await pageHtml('/');
+    const notFound = await pageHtml('/nope');
+    for (const html of [home, notFound]) {
+        const inPage = [...html.matchAll(/<a\b[^>]*href="#([^"]*)"[^>]*>/g)].filter((m) => !m[0].includes('skip-link'));
+        assert.ok(inPage.length > 0, 'no in-page links found');
+        for (const [tag, target] of inPage) {
+            assert.ok(tag.includes('data-umami-event="nav"'), `${tag} is not a nav event`);
+            assert.ok(tag.includes(`data-umami-event-to="${target}"`), `${tag} names the wrong target`);
+        }
+    }
+    assert.deepEqual(placements(anchors(home, '#servers')), ['hero', 'menu', 'nav']);
+    assert.deepEqual(placements(anchors(home, '#home').filter((tag) => !tag.includes('skip-link'))), ['brand', 'footer', 'totop']);
+    assert.deepEqual(placements(anchors(home, '#mode-smoke-featured')), ['hero-index']);
+
+    // The 404 page links back into the homepage.
+    for (const tag of [...notFound.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((candidate) => candidate.includes('href="/'))) {
+        const target = /href="\/#?([^"]*)"/.exec(tag)[1] || 'home';
+        assert.ok(tag.includes('data-umami-event="nav"'), `${tag} is not a nav event`);
+        assert.ok(tag.includes(`data-umami-event-to="${target}"`), `${tag} names the wrong target`);
+    }
+    assert.deepEqual(placements(anchors(notFound, '/')), ['404', 'brand', 'footer']);
+    assert.deepEqual(placements(anchors(notFound, '/#servers')), ['404', 'menu', 'nav']);
+});
+
+const RECORDER_TAG = `<script async src="/a/recorder.js" data-website-id="${UMAMI_ID}" data-host-url="/a"></script>`;
+
+test('the recorder routes and tag exist only with UMAMI_RECORDER=true', async () => {
+    const page = withoutHashes(await (await fetch(`${tracked.base}/`)).text());
+    assert.ok(page.indexOf(RECORDER_TAG) > page.indexOf(TRACKER_TAG), 'the recorder tag is missing or before the tracker');
+
+    const config = await fetch(`${tracked.base}/a/api/websites/${UMAMI_ID}/recorder`);
+    assert.deepEqual(await config.json(), { enabled: false });
+
+    const record = await umamiPost(tracked.base, '/a/api/record', recording(), { 'X-Forwarded-For': '9.9.9.9, 3.3.3.3', 'x-umami-cache': 'aaa.bbb.ccc' });
+    assert.equal(record.status, 200);
+    const sent = umamiRequests.at(-1);
+    assert.equal(sent.url, '/base/api/record');
+    assert.deepEqual(JSON.parse(sent.body), recording());
+    assert.equal(sent.headers['x-forwarded-for'], '3.3.3.3');
+    assert.equal(sent.headers['x-umami-cache'], 'aaa.bbb.ccc');
+
+    const before = umamiRequests.length;
+    const oversized = await umamiPost(tracked.base, '/a/api/record', 'x'.repeat(1_000_001));
+    assert.equal(oversized.status, 413);
+    assert.equal(umamiRequests.length, before, 'the oversized recording reached Umami');
+});
+
+test('recorder uploads have their own rate limit, so they never use up the tracker\'s', async () => {
+    const remaining = async () => Number((await umamiPost(tracked.base, '/a/api/send', trackerEvent())).headers.get('ratelimit-remaining'));
+    const first = await remaining();
+    await umamiPost(tracked.base, '/a/api/record', recording());
+    assert.equal(await remaining(), first - 1, 'a recorder upload counted against the tracker\'s limit');
+});
+
+test('ingest forwards only the fields the tracker sends', async () => {
+    const allowed = { website: UMAMI_ID, hostname: 'smoke.example', language: 'en-US', referrer: '/from', screen: '1x1', title: 'T', url: '/', name: 'connect', data: { server: 'x' }, lcp: 1, inp: 2, cls: 0.1, fcp: 3, ttfb: 4 };
+    const spoofed = { ip: '1.2.3.4', userAgent: 'evil', browser: 'b', os: 'o', device: 'd', timestamp: 1, id: 'distinct', salt: 's', link: OTHER_ID, pixel: OTHER_ID, tag: 't', extra: 'x' };
+    const res = await umamiPost(tracked.base, '/a/api/send', { type: 'event', payload: { ...allowed, ...spoofed } });
+    assert.equal(res.status, 200);
+    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), { type: 'event', payload: allowed });
+});
+
+test('ingest refuses events for another website', async () => {
+    const before = umamiRequests.length;
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ website: OTHER_ID }))).status, 400);
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', { type: 'event', payload: { url: '/', pixel: OTHER_ID } })).status, 400);
+    assert.equal(umamiRequests.length, before, 'an event for another website reached Umami');
+});
+
+test('ingest takes only JSON tracker payloads of known types', async () => {
+    const before = umamiRequests.length;
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', JSON.stringify(trackerEvent()), { 'Content-Type': 'text/plain' })).status, 415);
+    for (const body of ['not json', 'null', '[]', JSON.stringify({ type: 'event', payload: [] }), JSON.stringify({ ...trackerEvent(), type: 'batch' }), JSON.stringify({ ...recording(), type: 'record' })]) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', body)).status, 400, `${body} was accepted`);
+    }
+    assert.equal((await umamiPost(tracked.base, '/a/api/record', trackerEvent())).status, 400, 'the recorder endpoint took an event');
+    assert.equal(umamiRequests.length, before, 'a malformed payload reached Umami');
+});
+
+test('ingest refuses cross-site posts', async () => {
+    const before = umamiRequests.length;
+    for (const site of ['cross-site', 'same-site', 'none']) {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent(), { 'Sec-Fetch-Site': site })).status, 403, `Sec-Fetch-Site: ${site} was accepted`);
+    }
+    assert.equal(umamiRequests.length, before, 'a cross-site post reached Umami');
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent(), { 'Sec-Fetch-Site': 'same-origin' })).status, 200);
+});
+
+test('error reports get the server\'s timestamp', async () => {
+    const report = { version: 1, website: UMAMI_ID, eventId: OTHER_ID, timestamp: 1, name: 'Error', message: 'boom', stack: '', handled: false, url: '/', language: 'en', screen: '1x1' };
+    const res = await umamiPost(tracked.base, '/a/api/send', { type: 'error', payload: { ...report, id: 'distinct', salt: 's', ip: '1.2.3.4', release: 'r', environment: 'e', tags: { a: 'b' }, fingerprint: ['f'] } });
+    assert.equal(res.status, 200);
+    const { payload } = JSON.parse(umamiRequests.at(-1).body);
+    assert.ok(Math.abs(payload.timestamp - Date.now()) < 60_000, `the client's timestamp ${String(payload.timestamp)} reached Umami`);
+    assert.deepEqual({ ...payload, timestamp: 1 }, report);
+});
+
+test('recorder uploads are held to the configured website', async () => {
+    const before = umamiRequests.length;
+    assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ website: OTHER_ID }))).status, 400);
+    assert.equal(umamiRequests.length, before, 'a recording for another website reached Umami');
+    assert.equal((await umamiPost(tracked.base, '/a/api/record', recording({ timestamp: 5, extra: 'x' }))).status, 200);
+    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body), recording());
+});
+
+// Sends raw bytes on one connection and resolves with the reply once either side closes it.
+const rawExchange = (target, request, waitMs = 10_000) => new Promise((resolve) => {
+    const { hostname, port } = new URL(target);
+    const socket = net.connect(Number(port), hostname);
+    const started = Date.now();
+    let response = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk) => { response += chunk; });
+    socket.on('error', () => {});
+    const timer = setTimeout(() => { socket.destroy(); }, waitMs);
+    socket.on('close', () => { clearTimeout(timer); resolve({ response, elapsedMs: Date.now() - started }); });
+    socket.write(request);
+});
+const postHead = (path, extra) => [`POST ${path} HTTP/1.1`, 'Host: 127.0.0.1', 'Content-Type: application/json', ...extra, '', ''].join('\r\n');
+
+test('a declared oversized body is refused before it is read', async () => {
+    const { response, elapsedMs } = await rawExchange(tracked.base, postHead('/a/api/send', ['Content-Length: 10000000']));
+    assert.match(response, /^HTTP\/1\.1 413/);
+    assert.match(response, /\r\nconnection: close\r\n/i);
+    assert.ok(elapsedMs < 1000, `took ${String(elapsedMs)} ms`);
+});
+
+test('a stalled body is cut off', async () => {
+    const { response, elapsedMs } = await rawExchange(tracked.base, `${postHead('/a/api/send', ['Content-Length: 100'])}{"type":"e`);
+    assert.match(response, /^HTTP\/1\.1 408/);
+    assert.match(response, /\r\nconnection: close\r\n/i);
+    assert.ok(elapsedMs >= 4500 && elapsedMs < 7000, `cut off after ${String(elapsedMs)} ms`);
+});
+
+test('a chunked body over the cap is refused', async () => {
+    const chunk = 'x'.repeat(70_000);
+    const { response } = await rawExchange(tracked.base, `${postHead('/a/api/send', ['Transfer-Encoding: chunked'])}${chunk.length.toString(16)}\r\n${chunk}\r\n`);
+    assert.match(response, /^HTTP\/1\.1 413/);
+});
+
+// Opens one connection per address and sends each the same bytes.
+const openFrom = (addresses, extra, body) => addresses.map((address) => {
+    const { hostname, port } = new URL(tracked.base);
+    const socket = net.connect(Number(port), hostname);
+    socket.on('error', () => {});
+    socket.write(`${postHead('/a/api/send', [`X-Forwarded-For: ${address}`, ...extra])}${body}`);
+    return socket;
+});
+const addressRange = (prefix, count) => Array.from({ length: count }, (_, i) => `${prefix}.${String(i + 1)}`);
+const slotsFree = async (headers) => {
+    const deadline = Date.now() + 3000;
+    while ((await umamiPost(tracked.base, '/a/api/send', trackerEvent(), headers)).status !== 200) {
+        assert.ok(Date.now() < deadline, 'in-flight slots were not released');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+};
+
+test('uploads beyond the in-flight cap get 503', async () => {
+    const stalled = openFrom(addressRange('10.1.1', 64), ['Content-Length: 100'], '{');
+    try {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent())).status, 503);
+    } finally {
+        for (const socket of stalled) { socket.destroy(); }
+    }
+    await slotsFree();
+});
+
+test('one client cannot take every in-flight slot', async () => {
+    const own = { 'X-Forwarded-For': '10.2.2.2' };
+    const stalled = openFrom(Array.from({ length: 16 }, () => '10.2.2.2'), ['Content-Length: 100'], '{');
+    try {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent(), own)).status, 503, 'a 17th upload from one address was taken');
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent(), { 'X-Forwarded-For': '10.2.2.3' })).status, 200, 'another visitor was shut out');
+    } finally {
+        for (const socket of stalled) { socket.destroy(); }
+    }
+    await slotsFree(own);
+});
+
+test('hanging up does not free a slot while Umami still holds the request', async () => {
+    const body = JSON.stringify(trackerEvent({ url: '/upstream-hang' }));
+    try {
+        for (const prefix of ['10.3.1', '10.3.2', '10.3.3']) {
+            const sockets = openFrom(addressRange(prefix, 40), [`Content-Length: ${String(body.length)}`], body);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            for (const socket of sockets) { socket.destroy(); }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        assert.equal(umamiHeld.length, 64, 'dropped connections let more requests through than the cap');
+    } finally {
+        for (const reply of umamiHeld.splice(0)) { reply.setHeader('Content-Type', 'application/json'); reply.end('{}'); }
+    }
+    await slotsFree();
+});
+
+test('upstream errors are not passed through', async () => {
+    const failed = await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-500' }));
+    assert.equal(failed.status, 502);
+    assert.equal((await failed.text()).includes('boom'), false, 'Umami\'s error page reached the visitor');
+    const refused = await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-400' }));
+    assert.equal(refused.status, 400);
+    assert.equal((await refused.text()).includes('bad'), false, 'Umami\'s error body reached the visitor');
+    assert.notEqual(refused.headers.get('content-type'), 'text/html; charset=utf-8');
+});
+
+test('an oversized upstream reply is refused', async () => {
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-huge' }))).status, 502);
+});
+
+test('a reply that is not what Umami sends is neither served nor cached', async () => {
+    assert.equal((await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-html' }))).status, 502);
+    const usual = umamiConfigReply;
+    try {
+        for (const reply of [{ status: 200, type: 'text/html' }, { status: 200, type: 'application/javascript' }, { status: 204, type: usual.type }, { status: 404, type: usual.type }]) {
+            umamiConfigReply = reply;
+            const res = await fetch(`${tracked.base}/a/api/websites/${UMAMI_ID}/recorder`);
+            assert.equal(res.status, 502, `${JSON.stringify(reply)} was served as the recorder's settings`);
+            assert.equal(res.headers.get('cache-control'), 'no-store');
+        }
+    } finally {
+        umamiConfigReply = usual;
+    }
+});
+
+test('an Umami that fails on and off logs at most one warning a minute', async () => {
+    const warnings = () => tracked.log().match(/Umami proxy request failed/g)?.length ?? 0;
+    await logsSettle();
+    const before = warnings();
+    for (let round = 0; round < 3; round++) {
+        await umamiPost(tracked.base, '/a/api/send', trackerEvent({ url: '/upstream-huge' }));
+        await umamiPost(tracked.base, '/a/api/send', trackerEvent());
+    }
+    await logsSettle();
+    assert.ok(warnings() - before <= 1, `${String(warnings() - before)} warnings for 3 failures`);
+});
+
+test('no spelling of a proxy path puts its refusals in the default log', async () => {
+    const plain = { 'Content-Type': 'text/plain' };
+    assert.equal((await umamiPost(tracked.base, '/A/api/send', 'x', plain)).status, 415);
+    assert.equal((await umamiPost(tracked.base, '/a/api/send/', 'x', plain)).status, 415);
+    // A request line may carry a full URL; Express routes it by its path.
+    const { response } = await rawExchange(tracked.base, 'POST http://smoke.example/a/api/send HTTP/1.1\r\nHost: smoke.example\r\nContent-Length: 0\r\n\r\n');
+    assert.match(response, /^HTTP\/1\.1 415/);
+    await logsSettle();
+    assert.equal(/"statusCode":415/.test(tracked.log()), false, 'a client-paced 415 reached the default log');
+});
+
+test('event data is held to what this site sends', async () => {
+    const forwardedData = async (type, data) => {
+        assert.equal((await umamiPost(tracked.base, '/a/api/send', { type, payload: { website: UMAMI_ID, url: '/', data } })).status, 200);
+        return JSON.parse(umamiRequests.at(-1).body).payload.data;
+    };
+    const flood = Object.fromEntries(Array.from({ length: 6000 }, (_, i) => [`k${String(i)}`, 1]));
+    for (const type of ['event', 'identify']) {
+        assert.deepEqual(await forwardedData(type, { ...flood, server: 'one', players: 3, reducedMotion: false, revenue: 5, currency: 'USD' }), { server: 'one', players: 3, reducedMotion: false });
+        assert.deepEqual(await forwardedData(type, { server: { deep: { deeper: 1 } }, mode: ['a'], state: null, reason: 'r'.repeat(501), to: 'rules' }), { to: 'rules' });
+    }
+    assert.equal(await forwardedData('event', ['a']), undefined);
+    assert.equal(await forwardedData('event', 'text'), undefined);
+});
+
+test('every event attribute on the pages survives the data rules', async () => {
+    const keys = new Set();
+    for (const page of ['/', '/nope']) {
+        for (const [, key] of (await pageHtml(page)).matchAll(/data-umami-event-([a-z]+)=/g)) { keys.add(key); }
+    }
+    assert.ok(keys.size >= 4, 'no event attributes found');
+    const data = Object.fromEntries([...keys].map((key) => [key, 'x']));
+    await umamiPost(tracked.base, '/a/api/send', trackerEvent({ data }));
+    assert.deepEqual(JSON.parse(umamiRequests.at(-1).body).payload.data, data);
+});
+
+test('a malformed session token is dropped', async () => {
+    for (const token of ['not a token', 'a.b', `${'a'.repeat(5000)}.b.c`]) {
+        await umamiPost(tracked.base, '/a/api/send', trackerEvent(), { 'x-umami-cache': token });
+        assert.equal(umamiRequests.at(-1).headers['x-umami-cache'], undefined, `${token.slice(0, 20)} was forwarded`);
+    }
 });

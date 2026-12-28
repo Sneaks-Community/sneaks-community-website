@@ -35,7 +35,7 @@ export const serverRow = (server: PageServer, heading: 'h3' | 'h4' = 'h4'): stri
     return `<div class="server-row" data-id="${escapeHtml(server.id)}" data-mode="${escapeHtml(server.mode ?? '')}" data-name="${name}" data-host="${escapeHtml(server.host)}" data-port="${String(server.port)}" data-state="pending">`
         + `<div class="row-main"><${heading} class="row-name">${name}</${heading}><p class="row-meta"><span class="row-addr">${address}</span><span class="row-map"></span></p></div>`
         + '<span class="row-players">Checking</span>'
-        + `<div class="row-ctl"><a class="row-connect" href="steam://connect/${address}" aria-label="Connect to ${name}">${icon('play')}Connect</a>`
+        + `<div class="row-ctl"><a class="row-connect" href="steam://connect/${address}" aria-label="Connect to ${name}" data-umami-event="connect" data-umami-event-server="${escapeHtml(server.id)}"${server.mode ? ` data-umami-event-mode="${escapeHtml(server.mode)}"` : ''}>${icon('play')}Connect</a>`
         + `<button type="button" class="copy-ip" data-ip="${address}" aria-label="Copy address of ${name}">${icon('copy')}</button></div>`
         + '</div>';
 };
@@ -76,9 +76,9 @@ export const heroIndex = (modes: readonly PageMode[], servers: readonly PageServ
     const featured = featuredModes(modes, servers);
     if (featured.length === 0) return '';
     const words = featured.map((mode) =>
-        `<a href="#mode-${mode.id}"><span class="mode-word display">${escapeHtml(mode.title)}</span><span class="maps" data-mode-maps="${mode.id}"></span></a>`);
+        `<a href="#mode-${mode.id}" data-umami-event="nav" data-umami-event-to="mode-${mode.id}" data-umami-event-placement="hero-index"><span class="mode-word display">${escapeHtml(mode.title)}</span><span class="maps" data-mode-maps="${mode.id}"></span></a>`);
     const others = listTitles(otherModeTitles(modes, servers));
-    const also = others ? `<a class="also" href="#more-modes">Also running<b>${escapeHtml(others)}</b></a>` : '';
+    const also = others ? `<a class="also" href="#more-modes" data-umami-event="nav" data-umami-event-to="more-modes" data-umami-event-placement="hero-index">Also running<b>${escapeHtml(others)}</b></a>` : '';
     return `<nav class="mode-index" aria-label="Game modes">${words.join('')}${also}</nav>`;
 };
 
