@@ -889,6 +889,14 @@ test('outbound links name where they lead', async () => {
     assert.deepEqual(placements([join]), ['servers']);
 });
 
+test('only the stats and bans links tell their site where the visitor came from', async () => {
+    const html = await (await fetch(`${everyLink.base}/`)).text();
+    const outside = [...html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
+    const telling = outside.filter((tag) => !tag.includes('noreferrer'));
+    assert.deepEqual(telling.map((tag) => /href="([^"]*)"/.exec(tag)[1]), ['/stats', '/bans']);
+    for (const tag of telling) { assert.ok(tag.includes('rel="noopener"') && tag.includes('referrerpolicy="strict-origin"'), tag); }
+});
+
 test('every in-page link is a nav event naming its target', async () => {
     const home = await pageHtml('/');
     const notFound = await pageHtml('/nope');
