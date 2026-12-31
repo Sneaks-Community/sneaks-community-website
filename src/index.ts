@@ -1207,7 +1207,7 @@ app.get('/api/status', (req, res) => {
         const now = Date.now();
         let pending = 0;
 
-        const data = config.servers.map((server: ServerConfig): ServerStatusData => {
+        const data = config.servers.map((server): ServerStatusData => {
             const hit = statusCache.get(server.id);
             if (!hit || hit.expires <= now) { refreshServer(server); }
             if (hit && hit.expires > now - MAX_STALE_MS) { return hit.data; }
