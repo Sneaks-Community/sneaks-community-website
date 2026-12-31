@@ -53,14 +53,17 @@ Configure your environment by setting properties in your `.env` file (see `.env.
 | `STATS_DESCRIPTION` / `BANS_DESCRIPTION` | Text under the "Player statistics" / "Ban list" link title | *unset* (title only) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list | `http://localhost:3000` |
 | `CLIENT_IP_HEADER` | Name of the header your proxy puts the real client IP in; see [Client IP resolution](#client-ip-resolution) | *unset* (TCP peer address) |
+| `UMAMI_URL` | URL this server reaches [Umami](#analytics) on, e.g. `http://umami.:3000` ([why the dot](#analytics)), plus Umami's `BASE_PATH` if it sets one | *unset* (analytics off) |
+| `UMAMI_WEBSITE_ID` | The website's UUID from the Umami dashboard | *unset* (analytics off) |
+| `UMAMI_RECORDER` | `true` loads Umami's recorder for [Session Replay and Heatmaps](#analytics) | *unset* (off) |
 
 Every `*_LINK` must be an absolute `http://` or `https://` URL. `STATS_LINK` and `BANS_LINK` (and `joinHelp.link.url` in
 `config.json`) may also be a path on this site, such as `/stats`. Anything else stops the app at startup with an error naming the setting.
 
 ### Client IP resolution
 
-`CLIENT_IP_HEADER` names the header the rate limiter reads the visitor's
-address from:
+`CLIENT_IP_HEADER` names the header the visitor's address is read from, for the rate limits and for
+[Umami](#analytics):
 
 | Value | Use it when |
 | --- | --- |
@@ -87,6 +90,82 @@ The server asks Discord's public invite endpoint every 10 minutes, on its own ti
 needed. Visitors' browsers never contact Discord, and no request to this app can trigger or alter
 that call. `/api/status` exposes only those two numbers, as `discord: { online, members }`, or
 `discord: null` when the link is not an invite or Discord has been unreachable for an hour.
+
+### Analytics
+
+Optional [Umami](https://umami.is) v3 analytics. It is off until `UMAMI_URL` and `UMAMI_WEBSITE_ID`
+are both set; a half or malformed setting stops the app at startup, naming the setting. Point them at
+an Umami instance you already run.
+
+- **Same origin.** The tracker loads from this site and reports to `/a/api/send`, which the server
+  forwards to Umami. The browser never contacts Umami, so the Content-Security-Policy needs no change
+  and ad blockers see no third-party host.
+- **Umami never supplies code.** `npm run build` (so the Docker build and CI too) downloads Umami's
+  tracker and recorder into `public/a/` from the official image pinned by digest in the
+  [`Dockerfile`](Dockerfile), and fails if the download doesn't match. Someone who took over your Umami
+  could not run scripts on this site. Dependabot opens a pull request for each new Umami version; to
+  update by hand, change the tag and digest on the `AS umami` line. The version doesn't have to match
+  the Umami you run, as long as that is v3.
+- **Only ingest is reachable.** Those paths are the only ones forwarded; Umami's dashboard, login and
+  API answer 404 here, so Umami never needs to be on the internet.
+- **Only this site's events are accepted.** An event must have a name this site uses, and its details must
+  match the pages: real servers, modes, buttons and sections, this site's address and page titles. A
+  detail that doesn't match is dropped or corrected and the event still counts, so unusual browsers,
+  translated pages and old tabs aren't lost. Four details stay free text, because real ones vary: the
+  referrer, the address's query string, the path of a missing page, and error messages. Events you add to
+  the pages' markup are accepted by themselves; ones sent from a script go in `SCRIPT_EVENTS` and
+  `DATA_RULES` in [`src/index.ts`](src/index.ts). Pages you add yourself in `user-assets/` carry no tracker.
+- **An event can't override who sent it.** Umami's ingest also accepts an `ip`, user agent, device,
+  timestamp or another website's id in the event itself. The proxy never forwards those, rejects events for
+  any website but yours, refuses cross-site and non-JSON posts, and puts the server's time on error
+  reports. The visitor's address is then only as trustworthy as
+  [`CLIENT_IP_HEADER`](#client-ip-resolution): if the app can be reached without going through the proxy
+  that sets that header, a visitor can send it themselves.
+- **Fakes are limited, not impossible.** A script can still copy a real event, as with any analytics that
+  runs in the browser. Each address may send 300 events per 15 minutes, at most 60 of them Connect or
+  Discord clicks. Visitors sharing an address share that limit.
+- **Bounded uploads.** Event bodies are capped at 64 KB and must arrive within 5 s (recordings: 1 MB,
+  30 s). At most 64 tracker and 8 recorder requests are handled at once, 16 and 4 per visitor address.
+- **Only Umami's replies are served.** A reply that isn't JSON, or is over 64 KB, becomes a 502, and
+  replies carry this site's own headers.
+- **What is collected:** pageviews with what Umami records for them (referrer, UTM tags, screen,
+  language, country, browser, device), the events below, Web Vitals (Umami 3.1+) and JavaScript errors
+  (Umami 3.5+). Umami sets no cookies.
+- **Visitor IPs.** The server passes the visitor's address on as `X-Forwarded-For`, so set
+  [`CLIENT_IP_HEADER`](#client-ip-resolution) first. Put Umami on a Docker network shared with this
+  container: Umami prefers `CF-Connecting-IP` and `X-Real-IP` over `X-Forwarded-For`, so through
+  Cloudflare or a reverse proxy every visit is credited to this server.
+- **End a container name with a dot** (`UMAMI_URL=http://umami.:3000`). While the container is stopped,
+  Docker passes a plain `umami` on to the host's DNS, where a search domain can turn it into another
+  machine that would then receive your visitors' events. The dot rules search domains out.
+- If Umami is unreachable or refuses what it is sent (a wrong `UMAMI_WEBSITE_ID`, say), the server logs
+  the reason, at most once a minute; pages are unaffected. The recorder's uploads have a separate rate
+  limit, 3000 per 15 minutes per address.
+- **Session Replay and Heatmaps** need `UMAMI_RECORDER=true` and are then switched on per website in
+  Umami. Every visitor downloads Umami's recorder (about 62 KB gzipped) before Umami's sample rate
+  decides whether to record them, and it watches the whole page while recording. While it records,
+  the browser console shows a Content-Security-Policy error for an inline style it applies; replays and
+  heatmaps still save. Self-hosted Umami never deletes replays on its own.
+- To stop counting your own visits, run `localStorage.setItem('umami.disabled', 1)` in the browser
+  console on your site.
+
+Scrolling the page rewrites its `#section` hash; those changes are not counted as pageviews. These
+events appear under Events in Umami, with their data under Properties:
+
+| Event | When | Event data |
+| --- | --- | --- |
+| `connect` | A server's Connect button | `server` (its `id`), `mode`, `state` and `players` at the time of the click |
+| `copy-address` | A server's copy button | `server`, `result` (`copied` or `failed`) |
+| `join-discord` | Any Discord link | `placement`: `nav`, `menu`, `hero`, `band`, `report` or `footer` |
+| `outbound` | Steam, Twitch, GitHub, resource and join-help links | `link`, `placement` |
+| `nav` | Links to a section of the page, or home from the 404 page | `to` (section), `placement` |
+| `section` | A section or server group scrolled into view for the first time on that page view | `section` |
+| `theme` | The theme button | `theme`: the new choice, `device`, `light` or `dark` |
+| `menu-open` | The phone menu opening | none |
+| `status-error` | The first failed live-status request on a page view | `reason` |
+
+Each visit also records the theme preference, the colour scheme shown and the reduced-motion setting
+as session properties.
 
 ### Server Configuration
 
@@ -217,9 +296,21 @@ reference resolves to a file.
 port against a throwaway config (via `CONFIG_PATH`, so your own `config/config.json` is untouched)
 and checks `/`, `/icons.svg`, `/api/status`, the Discord counts (against a local stand-in, never
 Discord itself), the HTML/JSON 404 split and `/health`, plus a check
-that every icon reference resolves to a file. Run `npm run build` first, since the smoke test
-executes `dist/index.js`. Takes ~10 s, most of it GameDig timing out against the unreachable test
-server on purpose.
+that every icon reference resolves to a file. It also covers the build's download of
+Umami's scripts and the Umami proxy, against local stand-ins. Run `npm run build` first, since the smoke test executes `dist/index.js`. Takes ~15 s, most of
+it GameDig timing out against the unreachable test server and a deliberately stalled upload.
+
+`npm run test:e2e` runs the Playwright browser tests in `e2e/`: the built site and a stand-in Umami,
+with the real Umami tracker, checking the pageviews and events a browser actually sends. CI runs
+them in `mcr.microsoft.com/playwright:v1.66.1-noble`. Locally, either install a browser with
+`npx playwright install --with-deps chromium`, or start a browser server in that image and point the
+tests at it:
+
+```bash
+docker run -d --rm --name pw-server --network host --init --user pwuser mcr.microsoft.com/playwright:v1.66.1-noble \
+  /bin/sh -c "npx -y playwright@1.66.1 run-server --port 3333 --host 127.0.0.1"
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3333/ npm run test:e2e
+```
 
 ### Build & Run
 

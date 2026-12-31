@@ -11,7 +11,7 @@ export default tseslint.config(
   pluginSecurity.configs.recommended,
 
   {
-    ignores: ["dist/**", "node_modules/**"],
+    ignores: ["dist/**", "node_modules/**", "public/a/**", "playwright-report/**", "test-results/**"],
   },
 
   {
@@ -103,8 +103,20 @@ export default tseslint.config(
   },
 
   {
-    // Node test runner files.
-    files: ["test/**/*.js"],
+    // Playwright: Node code that also hands callbacks to the page.
+    files: ["e2e/**/*.{js,mjs}", "playwright.config.js"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+        ...globals.es2024,
+      },
+    },
+  },
+
+  {
+    // Node test runner files and build scripts.
+    files: ["test/**/*.js", "scripts/**/*.mjs"],
     languageOptions: {
       globals: {
         ...globals.node,

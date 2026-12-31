@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <!-- Theme initialisation: runs synchronously before any CSS loads to prevent dark-mode flash -->
     <script src="{{themeInitJs}}"></script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -21,15 +22,15 @@
 
     <nav class="navbar" aria-label="Main">
         <div class="wrap topnav">
-            <a href="/" class="brand display">
+            <a href="/" class="brand display" data-umami-event="nav" data-umami-event-to="home" data-umami-event-placement="brand">
                 <span id="logoContainer" class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
                 <span class="truncate">{{communityName}}</span>
             </a>
             <div class="desk-links">
-                <a href="/#servers" class="nav-link">Servers</a>
-                {{#about}}<a href="/#about" class="nav-link">About</a>{{/about}}
-                {{#resources}}<a href="/#resources" class="nav-link">Resources</a>{{/resources}}
-                {{#ruleGroups}}<a href="/#rules" class="nav-link">Rules</a>{{/ruleGroups}}
+                <a href="/#servers" class="nav-link" data-umami-event="nav" data-umami-event-to="servers" data-umami-event-placement="nav">Servers</a>
+                {{#about}}<a href="/#about" class="nav-link" data-umami-event="nav" data-umami-event-to="about" data-umami-event-placement="nav">About</a>{{/about}}
+                {{#resources}}<a href="/#resources" class="nav-link" data-umami-event="nav" data-umami-event-to="resources" data-umami-event-placement="nav">Resources</a>{{/resources}}
+                {{#ruleGroups}}<a href="/#rules" class="nav-link" data-umami-event="nav" data-umami-event-to="rules" data-umami-event-placement="nav">Rules</a>{{/ruleGroups}}
             </div>
             <div class="nav-right">
                 <button type="button" data-theme-toggle class="icon-btn theme-desk" aria-label="Change theme">
@@ -37,7 +38,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="theme-icon theme-icon--light"><use href="/icons.svg#icon-sun"/></svg>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="theme-icon theme-icon--dark"><use href="/icons.svg#icon-moon"/></svg>
                 </button>
-                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="nav-cta" aria-label="Join Discord">
+                {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener" class="nav-cta" aria-label="Join Discord" data-umami-event="join-discord" data-umami-event-placement="nav">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg><span class="nav-cta-text">Join Discord</span><span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
                 </a>{{/discordLink}}
                 <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileMenu">
@@ -49,12 +50,12 @@
 
     <div id="mobileMenu" inert>
         <ul class="menu-links display">
-            <li><a href="/#servers" class="mobile-link">Servers{{#menuModes}}<small>{{menuModes}}</small>{{/menuModes}}</a></li>
-            {{#about}}<li><a href="/#about" class="mobile-link">About</a></li>{{/about}}
-            {{#resources}}<li><a href="/#resources" class="mobile-link">Resources</a></li>{{/resources}}
-            {{#ruleGroups}}<li><a href="/#rules" class="mobile-link">Rules</a></li>{{/ruleGroups}}
+            <li><a href="/#servers" class="mobile-link" data-umami-event="nav" data-umami-event-to="servers" data-umami-event-placement="menu">Servers{{#menuModes}}<small>{{menuModes}}</small>{{/menuModes}}</a></li>
+            {{#about}}<li><a href="/#about" class="mobile-link" data-umami-event="nav" data-umami-event-to="about" data-umami-event-placement="menu">About</a></li>{{/about}}
+            {{#resources}}<li><a href="/#resources" class="mobile-link" data-umami-event="nav" data-umami-event-to="resources" data-umami-event-placement="menu">Resources</a></li>{{/resources}}
+            {{#ruleGroups}}<li><a href="/#rules" class="mobile-link" data-umami-event="nav" data-umami-event-to="rules" data-umami-event-placement="menu">Rules</a></li>{{/ruleGroups}}
         </ul>
-        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="mobile-link btn btn-primary mt-7">
+        {{#discordLink}}<a href="{{discordLink}}" target="_blank" rel="noopener" class="mobile-link btn btn-primary mt-7" data-umami-event="join-discord" data-umami-event-placement="menu">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg>Join the Discord<span class="chip" data-discord-members{{#discordCountsMissing}} hidden{{/discordCountsMissing}}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-users"/></svg><span class="chip-count">{{discordMembers}}</span><span class="sr-only"> members</span></span>
         </a>{{/discordLink}}
         <button type="button" data-theme-toggle class="menu-theme">
@@ -74,10 +75,10 @@
             These aren't the droids you're looking for. Let's get you back to the action.
         </p>
         <div class="flex flex-wrap gap-3.5">
-            <a href="/" class="btn btn-primary">
+            <a href="/" class="btn btn-primary" data-umami-event="nav" data-umami-event-to="home" data-umami-event-placement="404">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Back to home
             </a>
-            <a href="/#servers" class="btn btn-secondary">
+            <a href="/#servers" class="btn btn-secondary" data-umami-event="nav" data-umami-event-to="servers" data-umami-event-placement="404">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>View servers
             </a>
         </div>
@@ -85,22 +86,23 @@
 
     <footer class="site-footer">
         <div class="wrap footer-inner">
-            <a href="/" class="brand display">
+            <a href="/" class="brand display" data-umami-event="nav" data-umami-event-to="home" data-umami-event-placement="footer">
                 <span class="brand-mark {{logoContainerClass}}">{{logoContainerInner}}</span>
                 <span class="truncate">{{communityName}}</span>
             </a>
             <div class="foot-links">
-                {{#discordLink}}<a id="link-discord-footer" href="{{discordLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Discord"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg></a>{{/discordLink}}
-                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Steam group"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg></a>{{/steamLink}}
-                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Twitch"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg></a>{{/twitchLink}}
-                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="GitHub"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-github"/></svg></a>{{/githubLink}}
+                {{#discordLink}}<a id="link-discord-footer" href="{{discordLink}}" target="_blank" rel="noopener" class="icon-btn" aria-label="Discord" data-umami-event="join-discord" data-umami-event-placement="footer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-discord"/></svg></a>{{/discordLink}}
+                {{#steamLink}}<a id="link-steam-footer" href="{{steamLink}}" target="_blank" rel="noopener" class="icon-btn" aria-label="Steam group" data-umami-event="outbound" data-umami-event-link="steam" data-umami-event-placement="footer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-steam"/></svg></a>{{/steamLink}}
+                {{#twitchLink}}<a id="link-twitch-footer" href="{{twitchLink}}" target="_blank" rel="noopener" class="icon-btn" aria-label="Twitch" data-umami-event="outbound" data-umami-event-link="twitch" data-umami-event-placement="footer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-twitch"/></svg></a>{{/twitchLink}}
+                {{#githubLink}}<a id="link-github-footer" href="{{githubLink}}" target="_blank" rel="noopener" class="icon-btn" aria-label="GitHub" data-umami-event="outbound" data-umami-event-link="github" data-umami-event-placement="footer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-github"/></svg></a>{{/githubLink}}
             </div>
             <span class="copyright">© <span id="year"></span> {{communityName}}</span>
-            <a href="#home" class="totop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-up"/></svg>Back to top</a>
+            <a href="#home" class="totop" data-umami-event="nav" data-umami-event-to="home" data-umami-event-placement="totop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#icon-arrow-up"/></svg>Back to top</a>
         </div>
     </footer>
 
     <!-- Init scripts -->
     <script src="{{commonJs}}" defer></script>
+    {{umamiScript}}
 </body>
 </html>

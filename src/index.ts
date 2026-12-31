@@ -161,6 +161,52 @@ function resolveSiteUrl(raw: string | undefined): string {
 }
 const siteUrl = resolveSiteUrl(process.env.SITE_URL);
 
+// Optional Umami analytics, served from this origin under UMAMI_PATH (see the proxy routes below).
+const UMAMI_PATH = '/a';
+interface UmamiSettings {
+    url: string;
+    websiteId: string;
+    // Loads Umami's recorder (Session Replay, Heatmaps): every visitor downloads it, so it is opt-in.
+    recorder: boolean;
+}
+const UUID_RE = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+// The URL may carry Umami's BASE_PATH. Errors never echo it, in case it holds credentials.
+function resolveUmami(rawUrl: string | undefined, rawWebsiteId: string | undefined, rawRecorder: string | undefined): UmamiSettings | null {
+    const value = (rawUrl ?? '').trim();
+    const websiteId = (rawWebsiteId ?? '').trim();
+    const recorder = (rawRecorder ?? '').trim().toLowerCase();
+    if (recorder !== '' && recorder !== 'true' && recorder !== 'false') {
+        logger.fatal('UMAMI_RECORDER must be true or false');
+        process.exit(1);
+    }
+    if (value === '' && websiteId === '') {
+        if (recorder === 'true') {
+            logger.fatal('UMAMI_RECORDER needs UMAMI_URL and UMAMI_WEBSITE_ID');
+            process.exit(1);
+        }
+        return null;
+    }
+    if (value === '' || websiteId === '') {
+        logger.fatal('UMAMI_URL and UMAMI_WEBSITE_ID must be set together');
+        process.exit(1);
+    }
+    let url: URL | null = null;
+    try {
+        url = new URL(value);
+    } catch { /* reported below */ }
+    if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:') || url.search || url.hash || url.username || url.password) {
+        logger.fatal('UMAMI_URL must be an http(s) URL with no query, fragment or credentials, e.g. http://umami:3000');
+        process.exit(1);
+    }
+    if (!UUID_RE.test(websiteId)) {
+        logger.fatal('UMAMI_WEBSITE_ID must be a UUID: the website id shown in the Umami dashboard');
+        process.exit(1);
+    }
+    return { url: `${url.origin}${url.pathname.replace(/\/+$/, '')}`, websiteId, recorder: recorder === 'true' };
+}
+const umami = resolveUmami(process.env.UMAMI_URL, process.env.UMAMI_WEBSITE_ID, process.env.UMAMI_RECORDER);
+if (umami) logger.info({ url: umami.url, recorder: umami.recorder }, 'Umami analytics enabled');
+
 // SEO metadata and a few identity-specific prose fields.
 const metaTitle = (process.env.META_TITLE ?? '').trim() || communityName;
 const metaDescription = (process.env.META_DESCRIPTION ?? '').trim();
@@ -236,7 +282,7 @@ for (const [index, group] of ruleGroups.entries()) {
 }
 
 const joinHelpMarkup = (help: JoinHelpConfig): string => {
-    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener noreferrer" class="inline-link">${escapeHtml(help.link.label.trim())}</a>` : '';
+    const link = help.link ? ` <a href="${escapeHtml(help.link.url.trim())}" target="_blank" rel="noopener" class="inline-link" data-umami-event="outbound" data-umami-event-link="join-help" data-umami-event-placement="servers">${escapeHtml(help.link.label.trim())}</a>` : '';
     return `${escapeHtml(help.text.trim())}${link}`;
 };
 
@@ -374,6 +420,12 @@ const brandingTokens = new Map<string, string>([
     ['logoContainerInner', logoPath
         ? `<img src="${logoPath}" alt="">`
         : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" class="w-5 h-5"><use href="/icons.svg#icon-crosshair"/></svg>'],
+    // Trusted markup: its only values are the validated UUID and asset hashes. async, so analytics never
+    // hold back the page's own scripts; exclude-hash stops the scroll spy's hash rewrites from counting as pageviews.
+    ['umamiScript', umami
+        ? `<script async src="${assetUrl('a/script.js')}" data-website-id="${escapeHtml(umami.websiteId)}" data-host-url="${UMAMI_PATH}" data-exclude-hash="true" data-performance="true" data-errors="true"></script>`
+            + (umami.recorder ? `<script async src="${assetUrl('a/recorder.js')}" data-website-id="${escapeHtml(umami.websiteId)}" data-host-url="${UMAMI_PATH}"></script>` : '')
+        : ''],
 ]);
 
 // {{#token}}...{{/token}} keeps its contents only when the token is non-empty. Sections are
@@ -461,8 +513,11 @@ function resolveClientIpHeader(raw: string | undefined): string | null {
 }
 const CLIENT_IP_HEADER = resolveClientIpHeader(process.env.CLIENT_IP_HEADER);
 if (CLIENT_IP_HEADER) logger.info({ header: CLIENT_IP_HEADER }, 'Trusting client IP header');
+if (umami && !CLIENT_IP_HEADER) {
+    logger.warn('UMAMI_URL is set but CLIENT_IP_HEADER is not set: behind a reverse proxy every visitor reaches Umami with its address');
+}
 
-// Single source of truth for the client IP used by the rate limiter. A
+// Single source of truth for the client IP used by the rate limiters and the Umami proxy. A
 // forwarding chain is only trustworthy from the right: whatever precedes the last entry was supplied
 // by the client, so read the last one and ignore the rest. Single-value headers are unaffected.
 function getClientIp(req: express.Request): string | undefined {
@@ -472,6 +527,8 @@ function getClientIp(req: express.Request): string | undefined {
     const nearest = forwarded.slice(forwarded.lastIndexOf(',') + 1).trim();
     return net.isIP(nearest) ? nearest : req.socket.remoteAddress;
 }
+const clientKey = (req: express.Request): string => ipKeyGenerator(getClientIp(req) ?? 'unknown');
+const RATE_LIMITED = { success: false, message: 'Too many requests, please try again later' };
 
 app.use(helmet({
     strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: false },
@@ -510,10 +567,15 @@ app.use('/api', cors({
 // Enable gzip compression for all responses
 app.use(compression());
 
+// Responses from under UMAMI_PATH, however the request spelled its URL.
+const umamiResponses = new WeakSet<object>();
+
 // HTTP request logging with pino-http
 app.use(pinoHttp({
     logger,
     customLogLevel: (req, res, error) => {
+        // Visitors pace the Umami proxy's traffic; the proxy logs its own failures.
+        if (umamiResponses.has(res)) return 'debug';
         if (res.statusCode >= 500 || error) return 'error';
         // Clients set the pace of 404s and 429s, so neither may write to the default log.
         if (res.statusCode === 404 || res.statusCode === 429) return 'debug';
@@ -537,6 +599,345 @@ function setStaticCacheHeaders(res: express.Response, filePath: string): void {
     }
     const maxAge = LONG_CACHE_RE.test(filePath) ? STATIC_LONG_MAX_AGE : STATIC_SHORT_MAX_AGE;
     res.setHeader('Cache-Control', `public, max-age=${String(maxAge)}`);
+}
+
+// Same-origin Umami proxy: the browser only sees UMAMI_PATH, so the CSP stays 'self' and Umami can stay
+// private. Each route forwards to one fixed upstream URL; nothing from the request URL reaches Umami.
+// The scripts are this build's own files in public/a/, so Umami never supplies code.
+const UMAMI_TIMEOUT_MS = 5000;
+const UMAMI_MAX_BODY_BYTES = 64 * 1024;
+// Umami's own cap on a recording upload.
+const UMAMI_MAX_RECORD_BYTES = 1_000_000;
+// A beacon arrives in one packet; a recording chunk may take a slow uplink a while.
+const UMAMI_SEND_DEADLINE_MS = 5000;
+const UMAMI_RECORD_DEADLINE_MS = 30_000;
+// Umami's replies are a session token or the recorder's settings.
+const UMAMI_MAX_REPLY_BYTES = 64 * 1024;
+// Ends a response its reader never drains; longer than the slowest upload plus Umami's reply.
+const UMAMI_REQUEST_MAX_MS = 60_000;
+const UMAMI_WARN_INTERVAL_MS = 60_000;
+// Umami's session token is a JWT: three base64url segments.
+const CACHE_TOKEN_RE = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+// Only JSON is passed on, under this server's headers, never Umami's: a host that isn't Umami can't make
+// this origin serve or cache its pages.
+const REPLY_TYPE_RE = /^application\/json\b/i;
+const REPLY_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+
+class BodyRefused extends Error {
+    constructor(readonly status: number) {
+        super(`request body refused with ${String(status)}`);
+    }
+}
+
+// Copies chunks into one buffer: kept as they arrive, one-byte chunks take many times their size in memory.
+const byteCollector = (maxBytes: number) => {
+    const held = Buffer.allocUnsafe(maxBytes);
+    let size = 0;
+    return {
+        /** @returns false, storing nothing, when the chunk doesn't fit. */
+        add: (chunk: Uint8Array): boolean => {
+            if (size + chunk.length > maxBytes) return false;
+            held.set(chunk, size);
+            size += chunk.length;
+            return true;
+        },
+        bytes: (): Buffer => held.subarray(0, size),
+    };
+};
+
+// No body parser runs on these routes, so the body is still a raw stream. A deadline and a size cap
+// bound how long and how much one request can hold in memory.
+const readBody = (req: express.Request, maxBytes: number, deadlineMs: number): Promise<Uint8Array> => new Promise((resolve, reject) => {
+    const body = byteCollector(maxBytes);
+    const settle = (error?: Error): void => {
+        clearTimeout(timer);
+        req.off('data', onData).off('end', onEnd).off('error', settle).off('close', onClose);
+        if (error) {
+            req.pause();
+            reject(error);
+        } else {
+            resolve(body.bytes());
+        }
+    };
+    const onData = (chunk: Buffer): void => {
+        if (!body.add(chunk)) settle(new BodyRefused(413));
+    };
+    const onEnd = (): void => { settle(); };
+    const onClose = (): void => { settle(new BodyRefused(400)); };
+    const timer = setTimeout(() => { settle(new BodyRefused(408)); }, deadlineMs);
+    req.on('data', onData).on('end', onEnd).on('error', settle).on('close', onClose);
+});
+
+// What the site's own pages can send, field by field. A value that fails its rule is dropped and the rest
+// kept, so an odd browser or an old tab still counts. Umami's ingest also takes ip, userAgent, timestamp
+// and more, which would let a client pose as another visitor, time or site; no rule means never forwarded.
+const textUpTo = (maxLength: number) => (value: unknown): boolean => typeof value === 'string' && value.length <= maxLength;
+type Rules = Record<string, ReturnType<typeof textUpTo>>;
+const matches = (pattern: RegExp) => (value: unknown): boolean => typeof value === 'string' && pattern.test(value);
+const isUpTo = (max: number) => (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= max;
+/** @returns whether a page carries the attribute with this value; both are compared escaped. */
+const isOnPage = (attribute: string) => (value: unknown): boolean => {
+    if (typeof value !== 'string') return false;
+    const markup = ` ${attribute}="${escapeHtml(value)}"`;
+    return renderedIndexHtml.includes(markup) || rendered404Html.includes(markup);
+};
+const isReferrer = (value: unknown): boolean => typeof value === 'string' && URL.canParse(value, siteUrl)
+    && ['http:', 'https:', 'android-app:', 'ios-app:'].includes(new URL(value, siteUrl).protocol);
+
+const DATA_RULES: Rules = {
+    server: isOnPage('data-umami-event-server'),
+    mode: isOnPage('data-umami-event-mode'),
+    placement: isOnPage('data-umami-event-placement'),
+    link: isOnPage('data-umami-event-link'),
+    to: isOnPage('data-umami-event-to'),
+    section: isOnPage('id'),
+    // Set by the page scripts, so new ones are added here.
+    state: matches(/^(?:online|offline|pending|unknown)$/),
+    players: matches(/^\d{1,5}$/),
+    result: matches(/^(?:copied|failed)$/),
+    theme: matches(/^(?:device|light|dark)$/),
+    colorScheme: matches(/^(?:light|dark)$/),
+    reducedMotion: (value) => typeof value === 'boolean',
+    reason: textUpTo(500),
+};
+const SCRIPT_EVENTS = ['copy-address', 'section', 'theme', 'menu-open', 'status-error'];
+const isMarkupEvent = isOnPage('data-umami-event');
+const isEventName = (value: unknown): boolean => isMarkupEvent(value) || SCRIPT_EVENTS.includes(value as string);
+const CLICK_EVENTS = ['connect', 'join-discord'];
+
+// The limits are Umami's own: past them it refuses the whole event.
+const BROWSER_RULES: Rules = { language: matches(/^[\w@.-]{1,35}$/), screen: matches(/^\d{1,5}x\d{1,5}$/) };
+const VISIT_RULES: Rules = { ...BROWSER_RULES, referrer: isReferrer };
+const METRIC_RULES: Rules = { lcp: isUpTo(60_000), inp: isUpTo(60_000), cls: isUpTo(100), fcp: isUpTo(60_000), ttfb: isUpTo(60_000) };
+const REQUIRED_ERROR_RULES: Rules = { version: (value) => value === 1, eventId: matches(UUID_RE), name: (value) => value !== '' && textUpTo(200)(value), message: textUpTo(2000) };
+const ERROR_RULES: Rules = { ...BROWSER_RULES, ...REQUIRED_ERROR_RULES, stack: textUpTo(16_000), handled: (value) => typeof value === 'boolean' };
+const RECORD_RULES: Rules = { events: Array.isArray };
+const SEND_TYPES = new Map([['event', { ...VISIT_RULES, name: isEventName }], ['identify', VISIT_RULES], ['performance', { ...VISIT_RULES, ...METRIC_RULES }], ['error', ERROR_RULES]]);
+const RECORD_TYPES = new Map([['record', RECORD_RULES], ['heatmap', RECORD_RULES]]);
+
+interface IngestPolicy {
+    types: ReadonlyMap<string, Rules>;
+    clickLimiter?: express.RequestHandler;
+    websiteId: string;
+    maxBodyBytes: number;
+    deadlineMs: number;
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const keepValid = (values: Record<string, unknown>, rules: Rules): Record<string, unknown> =>
+    // eslint-disable-next-line security/detect-object-injection -- own keys of a fixed table
+    Object.fromEntries(Object.entries(values).filter(([key, value]) => Object.hasOwn(rules, key) && rules[key](value)));
+
+const siteHost = new URL(siteUrl).hostname;
+const bareHost = (host: string): string => host.replace(/^www\./, '');
+
+/** @returns the page view fields, corrected to a page this site serves, or null when `url` is no page address. */
+const describePage = (payload: Record<string, unknown>, requestHost: string): { hostname: string; url: string; title: string } | null => {
+    if (typeof payload.url !== 'string' || !URL.canParse(payload.url, siteUrl)) return null;
+    const url = new URL(payload.url, siteUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    // A translation proxy shows the site under its own address and a translated title.
+    const claimed = payload.hostname;
+    const hostname = typeof claimed === 'string' && (claimed === requestHost || bareHost(claimed) === bareHost(siteHost)) ? claimed : siteHost;
+    url.hostname = hostname;
+    url.hash = '';
+    return { hostname, url: url.href, title: /^\/(?:index\.html)?$/i.test(url.pathname) ? metaTitle : `Page Not Found | ${communityName}` };
+};
+
+interface CleanEvent {
+    body: string;
+    isClick: boolean;
+}
+
+/** @returns the event to forward, or null when it is nothing this site's pages send. */
+const cleanEvent = (raw: Uint8Array, policy: IngestPolicy, requestHost: string): CleanEvent | null => {
+    try {
+        const parsed: unknown = JSON.parse(Buffer.from(raw).toString('utf8'));
+        if (!isPlainObject(parsed) || typeof parsed.type !== 'string' || !isPlainObject(parsed.payload)) return null;
+        const { type, payload } = parsed;
+        const rules = policy.types.get(type);
+        if (!rules || payload.website !== policy.websiteId) return null;
+        const clean = { website: policy.websiteId, ...keepValid(payload, rules) };
+        if (policy.types === RECORD_TYPES) return 'events' in clean ? { body: JSON.stringify({ type, payload: clean }), isClick: false } : null;
+
+        const page = describePage(payload, requestHost);
+        if (!page) return null;
+        if (type === 'error') {
+            if (!Object.keys(REQUIRED_ERROR_RULES).every((key) => key in clean)) return null;
+            // Umami requires a timestamp; the server's clock stops a client from backdating reports.
+            return { body: JSON.stringify({ type, payload: { ...clean, url: new URL(page.url).pathname, timestamp: Date.now() } }), isClick: false };
+        }
+        // Only a page view has no name.
+        if (type === 'event' && payload.name !== undefined && !('name' in clean)) return null;
+        const data = type !== 'performance' && isPlainObject(payload.data) ? { data: keepValid(payload.data, DATA_RULES) } : {};
+        return { body: JSON.stringify({ type, payload: { ...clean, ...page, ...data } }), isClick: type === 'event' && CLICK_EVENTS.includes(payload.name as string) };
+    } catch {
+        return null; // not JSON, or nested too deeply to write back
+    }
+};
+
+// Refusals close the connection, so an unread body is never parsed as the next request.
+const refuse = (res: express.Response, status: number): void => {
+    res.set('Connection', 'close').sendStatus(status);
+};
+
+// Caps concurrent proxied requests, in total and per client, which bounds the memory they hold together.
+const inFlightCap = (max: number, maxPerClient: number) => {
+    let inFlight = 0;
+    const perClient = new Map<string, number>();
+    return (handler: ReturnType<typeof umamiProxy>) => async (req: express.Request, res: express.Response): Promise<void> => {
+        const client = clientKey(req);
+        const own = perClient.get(client) ?? 0;
+        if (inFlight >= max || own >= maxPerClient) {
+            refuse(res, 503);
+            return;
+        }
+        inFlight++;
+        perClient.set(client, own + 1);
+        const closed = new Promise<void>((resolve) => { res.once('close', resolve); });
+        const timer = setTimeout(() => { res.destroy(); }, UMAMI_REQUEST_MAX_MS);
+        try {
+            // Both must end: a client that hangs up closes the response while Umami still has the request.
+            await handler(req, res);
+            await closed;
+        } finally {
+            clearTimeout(timer);
+            inFlight--;
+            const left = (perClient.get(client) ?? 1) - 1;
+            if (left > 0) perClient.set(client, left);
+            else perClient.delete(client);
+        }
+    };
+};
+
+const readReply = async (upstream: Response): Promise<Buffer> => {
+    const reply = byteCollector(UMAMI_MAX_REPLY_BYTES);
+    if (Number(upstream.headers.get('content-length')) > UMAMI_MAX_REPLY_BYTES) throw new Error('Umami reply too large');
+    if (upstream.body) {
+        for await (const chunk of upstream.body) {
+            if (!reply.add(chunk)) throw new Error('Umami reply too large');
+        }
+    }
+    return reply.bytes();
+};
+
+// Failures arrive at visitors' pace, so they are logged at most once per interval.
+let nextUmamiWarning = 0;
+const warnUmami = (upstreamUrl: string, reason: string): void => {
+    if (Date.now() < nextUmamiWarning) return;
+    nextUmamiWarning = Date.now() + UMAMI_WARN_INTERVAL_MS;
+    logger.warn({ upstreamUrl, reason }, 'Umami proxy request failed; logged at most once a minute');
+};
+// fetch reports every network failure as "fetch failed" and keeps the reason in the cause's code.
+const failureReason = (error: unknown): string => {
+    if (!(error instanceof Error)) return String(error);
+    const code = error.cause instanceof Error && 'code' in error.cause ? ` (${String(error.cause.code)})` : '';
+    return error.message + code;
+};
+
+const umamiProxy = (upstreamUrl: string, ingest?: IngestPolicy) => async (req: express.Request, res: express.Response): Promise<void> => {
+    let body: string | undefined;
+    if (ingest) {
+        // Browsers mark cross-site requests; older ones send nothing, and their posts must still pass.
+        const fetchSite = req.headers['sec-fetch-site'];
+        if (fetchSite !== undefined && fetchSite !== 'same-origin') {
+            refuse(res, 403);
+            return;
+        }
+        // A cross-origin page can't send JSON without a CORS preflight, which is never granted.
+        if ((req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+            refuse(res, 415);
+            return;
+        }
+        if (Number(req.headers['content-length']) > ingest.maxBodyBytes) {
+            refuse(res, 413);
+            return;
+        }
+        let raw: Uint8Array;
+        try {
+            raw = await readBody(req, ingest.maxBodyBytes, ingest.deadlineMs);
+        } catch (error) {
+            refuse(res, error instanceof BodyRefused ? error.status : 400);
+            return;
+        }
+        const event = cleanEvent(raw, ingest, req.hostname);
+        if (!event) {
+            refuse(res, 400);
+            return;
+        }
+        if (event.isClick && ingest.clickLimiter) {
+            // Over the limit, it answers 429 itself.
+            await ingest.clickLimiter(req, res, () => undefined);
+            if (res.headersSent) return;
+        }
+        body = event.body;
+    }
+
+    const headers = new Headers();
+    if (req.headers['user-agent']) headers.set('user-agent', req.headers['user-agent']);
+    if (body !== undefined) headers.set('content-type', 'application/json');
+    const cacheToken = req.headers['x-umami-cache'];
+    if (typeof cacheToken === 'string' && cacheToken.length <= 4096 && CACHE_TOKEN_RE.test(cacheToken)) headers.set('x-umami-cache', cacheToken);
+    const clientIp = getClientIp(req);
+    if (clientIp) headers.set('x-forwarded-for', clientIp);
+
+    try {
+        const upstream = await fetch(upstreamUrl, {
+            method: req.method,
+            headers,
+            body,
+            signal: AbortSignal.timeout(UMAMI_TIMEOUT_MS),
+            redirect: 'error',
+        });
+        // Umami refused what this client sent: pass on the status, never its body.
+        if (ingest && upstream.status >= 400 && upstream.status < 500) {
+            await upstream.body?.cancel();
+            warnUmami(upstreamUrl, `refused with status ${String(upstream.status)}`);
+            res.set('Cache-Control', 'no-store').status(upstream.status).end();
+            return;
+        }
+        if (upstream.status !== 200 || !REPLY_TYPE_RE.test(upstream.headers.get('content-type') ?? '')) {
+            await upstream.body?.cancel();
+            throw new Error(`not a reply Umami gives (status ${String(upstream.status)})`);
+        }
+        const replyBody = await readReply(upstream);
+        res.set(REPLY_HEADERS).send(replyBody);
+    } catch (error) {
+        warnUmami(upstreamUrl, failureReason(error));
+        res.set('Cache-Control', 'no-store').sendStatus(502);
+    }
+};
+
+// Mounted only when enabled, so with analytics off nothing is forwarded.
+if (umami) {
+    app.use(UMAMI_PATH, (req, res, next) => {
+        umamiResponses.add(res);
+        next();
+    });
+    const umamiLimiter = (limit: number) => rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit,
+        message: RATE_LIMITED,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: clientKey,
+    });
+    // About 20 page views scrolled to the bottom, or 100 reloads. Clicks are what a prankster would inflate.
+    const trackerLimiter = umamiLimiter(300);
+    const clickLimiter = umamiLimiter(60);
+    const trackerSlot = inFlightCap(64, 16);
+    app.post(`${UMAMI_PATH}/api/send`, trackerLimiter, trackerSlot(umamiProxy(`${umami.url}/api/send`, { types: SEND_TYPES, clickLimiter, websiteId: umami.websiteId, maxBodyBytes: UMAMI_MAX_BODY_BYTES, deadlineMs: UMAMI_SEND_DEADLINE_MS })));
+    if (umami.recorder) {
+        // A recorded page view uploads up to ~210 times in Umami's 5-minute cap; kept apart so
+        // recordings never use up the tracker's budget.
+        const recorderLimiter = umamiLimiter(3000);
+        const recorderSlot = inFlightCap(8, 4);
+        const recorderConfig = `/api/websites/${umami.websiteId}/recorder`;
+        app.get(`${UMAMI_PATH}${recorderConfig}`, recorderLimiter, recorderSlot(umamiProxy(`${umami.url}${recorderConfig}`)));
+        app.post(`${UMAMI_PATH}/api/record`, recorderLimiter, recorderSlot(umamiProxy(`${umami.url}/api/record`, { types: RECORD_TYPES, websiteId: umami.websiteId, maxBodyBytes: UMAMI_MAX_RECORD_BYTES, deadlineMs: UMAMI_RECORD_DEADLINE_MS })));
+    }
 }
 
 // Serve static files from user-assets first (takes precedence), then built-in public/
@@ -608,10 +1009,10 @@ const apiLimiter = rateLimit({
     limit: 1200, // 80 req/min per IP. Cache hits are sub-millisecond; the expensive path (a GameDig
     // refresh) is capped by the cache TTL regardless, so this only needs to stop one IP hogging the
     // event loop while leaving room for many tabs behind a shared/CGNAT address.
-    message: { success: false, message: 'Too many requests, please try again later' },
+    message: RATE_LIMITED,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => ipKeyGenerator(getClientIp(req) ?? 'unknown'),
+    keyGenerator: clientKey,
 });
 
 // Apply global rate limiter to all /api/* routes
@@ -806,7 +1207,7 @@ app.get('/api/status', (req, res) => {
         const now = Date.now();
         let pending = 0;
 
-        const data = config.servers.map((server: ServerConfig): ServerStatusData => {
+        const data = config.servers.map((server): ServerStatusData => {
             const hit = statusCache.get(server.id);
             if (!hit || hit.expires <= now) { refreshServer(server); }
             if (hit && hit.expires > now - MAX_STALE_MS) { return hit.data; }
@@ -856,7 +1257,12 @@ app.use((error: Error, req: express.Request, res: express.Response, next: expres
     }
 });
 
-const server = app.listen(PORT, '0.0.0.0', () => {
+// Express calls this for a failed listen too, e.g. when the port is taken.
+const server = app.listen(PORT, '0.0.0.0', (error) => {
+    if (error) {
+        logger.fatal({ err: error, port: PORT }, 'Could not start listening');
+        process.exit(1);
+    }
     logger.info({ port: PORT, pid: process.pid, env: process.env.NODE_ENV ?? 'development' }, "Sneak's Community Website running");
 
     // Signal readiness for process managers that support it (e.g., PM2 cluster mode)
@@ -864,6 +1270,8 @@ const server = app.listen(PORT, '0.0.0.0', () => {
         process.send('ready');
     }
 });
+// No request here needs longer than this; Node's 300 s default lets a slow client hold a socket.
+server.requestTimeout = 60_000;
 
 // Graceful shutdown: on docker stop / redeploy, stop accepting new connections and
 // let in-flight requests (e.g. an active GameDig batch) finish before exiting.

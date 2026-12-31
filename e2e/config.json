@@ -1,0 +1,18 @@
+{
+  "modes": [{ "id": "surf", "title": "Surf", "description": "Surf maps" }],
+  "ruleGroups": [
+    {
+      "title": "Rules",
+      "rules": [
+        { "title": "Be nice", "description": "Respect other players." },
+        { "title": "No cheating", "description": "Play fair." },
+        { "title": "No spam", "description": "Keep chat readable." }
+      ]
+    }
+  ],
+  "joinHelp": { "text": "Install the game first.", "link": { "label": "Get it", "url": "https://example.com/" } },
+  "servers": [
+    { "id": "e2e_one", "host": "127.0.0.1", "port": 1, "type": "csgo", "name": "E2E One", "mode": "surf" },
+    { "id": "e2e_two", "host": "127.0.0.1", "port": 2, "type": "csgo", "name": "E2E Two" }
+  ]
+}

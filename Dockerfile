@@ -1,3 +1,6 @@
+# Never built: the pin scripts/fetch-umami.mjs downloads from, kept here so Dependabot updates it.
+FROM ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0 AS umami
+
 FROM node:26-alpine AS builder
 
 # Set working directory
@@ -14,7 +17,8 @@ COPY src/ ./src/
 COPY public/ ./public/
 COPY config/ ./config/
 COPY user-assets/ ./user-assets/
-COPY tsconfig.json .
+COPY scripts/ ./scripts/
+COPY tsconfig.json Dockerfile ./
 
 # Build the project (esbuild bundles the TypeScript server)
 RUN npm run build

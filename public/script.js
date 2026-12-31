@@ -35,6 +35,9 @@ let onlineCount = 0;
 // Servers the API has heard back from; until one has, the line keeps saying Checking.
 let resolvedCount = 0;
 let ageTimer;
+// One status-error event per page view, however many retries fail. A failure before the async
+// tracker has loaded isn't counted, so a later retry reports the outage.
+let statusErrorSent = false;
 
 // The age is aria-hidden so a screen reader hears the count change, not a new minute every cycle.
 function updateStatusLine() {
@@ -97,7 +100,11 @@ function updateRow(row, server) {
     const name = `${server.name ?? row.dataset.name}`;
     row.dataset.state = state;
     row.querySelector('.row-name').textContent = name;
-    row.querySelector('.row-connect').setAttribute('aria-label', `Connect to ${name}`);
+    const connect = row.querySelector('.row-connect');
+    connect.setAttribute('aria-label', `Connect to ${name}`);
+    // Sent with the connect event, so Umami sees what the visitor saw when they clicked.
+    connect.dataset.umamiEventState = state;
+    connect.dataset.umamiEventPlayers = String(players);
     row.querySelector('.copy-ip').setAttribute('aria-label', `Copy address of ${name}`);
     row.querySelector('.row-map').textContent = server.map && server.map !== 'N/A' ? `${server.map}` : '';
 
@@ -110,7 +117,7 @@ function updateRow(row, server) {
     row.querySelector('.row-players').textContent = label;
     row.classList.toggle('is-populated', state === 'online' && players > 0);
     // A down server would only launch the game into a failed connect.
-    row.querySelector('.row-connect').hidden = state === 'offline';
+    connect.hidden = state === 'offline';
 }
 
 // Up to three distinct current maps per featured mode, from its online rows.
@@ -132,7 +139,10 @@ function markUnknown() {
         paintedRows.delete(row);
         row.dataset.state = 'unknown';
         row.querySelector('.row-players').textContent = 'Unknown';
-        row.querySelector('.row-connect').hidden = false;
+        const connect = row.querySelector('.row-connect');
+        connect.hidden = false;
+        connect.dataset.umamiEventState = 'unknown';
+        delete connect.dataset.umamiEventPlayers;
     });
     if (document.getElementById('status-notice')) { return; }
     const notice = document.createElement('p');
@@ -184,6 +194,10 @@ async function fetchServerStatus() {
     } catch (e) {
         console.error('Failed to fetch servers', e);
         lastFailed = true;
+        if (!statusErrorSent && window.umami) {
+            statusErrorSent = true;
+            window.umami.track('status-error', { reason: e instanceof Error ? e.message : String(e) });
+        }
         // Don't leave the page wrong for a whole refresh cycle over a blip.
         scheduleRetry(ERROR_RETRY_MS);
         // Rows already filled keep their last known state.
@@ -231,6 +245,7 @@ function initCopyIp() {
 
         const ip = button.dataset.ip;
         const copied = await copyText(ip);
+        window.umami?.track('copy-address', { server: button.closest('.server-row')?.dataset.id, result: copied ? 'copied' : 'failed' });
         const icon = button.querySelector('use');
         const message = copied ? `Copied ${ip}` : `Copy failed. The address is ${ip}`;
 
@@ -257,6 +272,9 @@ function initScrollSpy() {
     const groups = [...document.querySelectorAll('.group[id]')];
     const navLinks = document.querySelectorAll('.nav-link');
     const inView = new Set();
+    // Ids already sent to Umami as section events; each counts once per page view, and only once
+    // the async tracker is there to send it.
+    const reached = new Set();
     const observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
             if (entry.isIntersecting) { inView.add(entry.target); } else { inView.delete(entry.target); }
@@ -266,6 +284,10 @@ function initScrollSpy() {
 
         const { id } = groups.find((el) => inView.has(el)) ?? section;
         window.history.replaceState(null, null, id === 'home' ? window.location.pathname + window.location.search : `#${id}`);
+        if (id !== 'home' && !reached.has(id) && window.umami) {
+            reached.add(id);
+            window.umami.track('section', { section: id });
+        }
 
         navLinks.forEach((link) => {
             if (link.getAttribute('href') === `#${section.id}`) {

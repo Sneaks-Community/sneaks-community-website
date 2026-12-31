@@ -13,14 +13,16 @@
   },
   "scripts": {
     "dev": "tsx --env-file=.env src/index.ts",
-    "build": "npm run build:lib && npm run build:css && npm run build:js",
+    "build": "npm run build:lib && npm run build:umami && npm run build:css && npm run build:js",
     "build:lib": "mkdir -p public/fonts && cp node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2 public/fonts/space-grotesk.woff2 && cp node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2 public/fonts/manrope.woff2",
+    "build:umami": "node scripts/fetch-umami.mjs",
     "build:css": "npx @tailwindcss/cli -i ./src/input.css -o ./public/tailwind.css --minify",
     "build:js": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --minify --outdir=dist",
     "start": "node --env-file=.env dist/index.js",
     "clean": "rm -rf dist && rm -f public/tailwind.css",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.js",
+    "test:e2e": "playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
@@ -36,34 +38,34 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@fontsource-variable/manrope": "^5.3.2",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/space-grotesk": "^6.0.2",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/cli": "^4.3.5",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/gamedig": "^5.0.3",
     "@types/node": "^26",
-    "@typescript-eslint/eslint-plugin": "^8.77.0",
-    "@typescript-eslint/parser": "^8.77.0",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-import-resolver-typescript": "^4.4.6",
-    "eslint-plugin-import-x": "^4.20.4",
+    "eslint-plugin-import-x": "^4.20.5",
     "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-unicorn": "^81.0.2",
     "globals": "^17.15.1",
     "pino-pretty": "^13.2.0",
-    "tsx": "^4.23.16",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0"
+    "tsx": "^4.23.18",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
   },
   "overrides": {
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.2"
   },
   "allowScripts": {
-    "unrs-resolver@1.12.2": true,
     "@parcel/watcher@2.6.0": true,
     "esbuild@0.28.2": true,
     "fsevents": false

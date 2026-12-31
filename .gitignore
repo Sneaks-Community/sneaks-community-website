@@ -9,11 +9,15 @@ coverage/
 plans/
 public/tailwind.css
 public/fonts
+public/a/*
+!public/a/LICENSE.txt
 config/config.json
 !config/config.json.example
 user-assets/*
 !user-assets/*.gitkeep
 public/favicon.ico
+playwright-report/
+test-results/
 /.impeccable/
 /DESIGN.md
 /PRODUCT.md

@@ -29,6 +29,15 @@ function initTheme() {
     };
 
     applyTheme(THEME_STEPS.has(root.dataset.themePref) ? root.dataset.themePref : 'device');
+    // Umami session properties, sent once its async tracker has run (it always has by load);
+    // window.umami is absent when analytics is off or blocked.
+    window.addEventListener('load', () => {
+        window.umami?.identify({
+            theme: root.dataset.themePref,
+            colorScheme: root.classList.contains('dark') ? 'dark' : 'light',
+            reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        });
+    });
 
     deviceDark.addEventListener('change', () => {
         if (root.dataset.themePref === 'device') { applyTheme('device'); }
@@ -37,6 +46,7 @@ function initTheme() {
     buttons.forEach((button) => {
         button.addEventListener('click', () => {
             const { next } = THEME_STEPS.get(root.dataset.themePref);
+            window.umami?.track('theme', { theme: next });
             const commit = () => {
                 if (next === 'device') {
                     window.safeStorage.remove('theme');
@@ -86,6 +96,7 @@ function initMobileMenu() {
 
         mobileMenu.classList.toggle('is-open', isMenuOpen);
         document.body.classList.toggle('overflow-hidden', isMenuOpen);
+        if (isMenuOpen) { window.umami?.track('menu-open'); }
         // Keep the page's hashed sprite URL; swap only the fragment.
         const use = mobileMenuBtn.querySelector('use');
         use.setAttribute('href', use.getAttribute('href').replace(/#.*/, isMenuOpen ? '#icon-x' : '#icon-menu'));
