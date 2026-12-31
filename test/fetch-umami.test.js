@@ -12,7 +12,7 @@ import { download, downloadVerified, isCurrent, markCurrent } from '../scripts/f
 
 test('a download that does not match its pinned digest is refused', async () => {
     const digest = `sha256:${crypto.createHash('sha256').update('expected').digest('hex')}`;
-    const server = http.createServer((req, res) => { res.end(req.url.slice(1)); });
+    const server = http.createServer((req, res) => { res.end(req.url === '/expected' ? 'expected' : 'tampered'); });
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
     const base = `http://127.0.0.1:${String(server.address().port)}`;
     try {
